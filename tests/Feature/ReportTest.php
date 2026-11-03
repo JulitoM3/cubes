@@ -9,7 +9,7 @@ it('aggregates a value grouped by a related dataset, joining through intermediat
     $rows = Cubes::engine()
         ->rows(['regions.name'])
         ->values(['sum(sales.amount)'])
-        ->get();
+        ->flatResult();
 
     expect($rows->all())->toEqual([
         ['regions.name' => null, 'sum(sales.amount)' => 10],
@@ -22,7 +22,6 @@ it('uses the dataset of the first value as the base table', function () {
     $sql = Cubes::engine()
         ->rows(['regions.name'])
         ->values(['sales.amount'])
-        ->build()
         ->toSql();
 
     expect($sql)->toContain('from "sales"')
@@ -34,7 +33,6 @@ it('joins each table only once when several fields share the path', function () 
     $sql = Cubes::engine()
         ->rows(['regions.name', 'stores.name'])
         ->values(['sales.amount'])
-        ->build()
         ->toSql();
 
     expect(substr_count($sql, 'join "stores"'))->toBe(1)
@@ -46,7 +44,7 @@ it('walks relations in reverse when the base table is set explicitly', function 
         ->from('regions')
         ->rows(['regions.name'])
         ->values(['count(sales.id)'])
-        ->get();
+        ->flatResult();
 
     expect($rows->mapWithKeys(fn (array $row): array => [$row['regions.name'] => $row['count(sales.id)']])->all())
         ->toEqual(['North' => 3, 'South' => 1, 'West' => 0]);
@@ -56,7 +54,7 @@ it('selects field expressions', function () {
     $rows = Cubes::engine()
         ->rows(['sales.short_year'])
         ->values(['sales.amount'])
-        ->get();
+        ->flatResult();
 
     expect($rows->mapWithKeys(fn (array $row): array => [$row['sales.short_year'] => $row['sum(sales.amount)']])->all())
         ->toEqual([24 => 140, 25 => 250]);
@@ -128,11 +126,11 @@ it('fails when the datasets are not connected', function () {
     Cubes::engine()
         ->rows(['products.name'])
         ->values(['sales.amount'])
-        ->build();
+        ->toSql();
 })->throws(CubesException::class, 'There are no relations that connect the dataset [sales] with [products].');
 
 it('fails when the report is empty', function () {
-    Cubes::engine()->build();
+    Cubes::engine()->toSql();
 })->throws(CubesException::class, 'The report needs at least one row, column, or value.');
 
 it('translates the exception messages', function () {

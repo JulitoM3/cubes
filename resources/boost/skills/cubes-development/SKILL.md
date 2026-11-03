@@ -37,6 +37,7 @@ CubeSchema::make()
 - Use `->category()` to name the dataset something other than its table. For SQL views, create a model whose `$table` is the view.
 - With `cubes.auto_discover` true, Cubable models in `cubes.discover_paths` are registered automatically; with it false, list them in `cubes.models`. Run `php artisan cubes:list` to check what was registered.
 - Do not write dataset classes or generate them: the Cubable model is the only source.
+- To save reports, install the store (`php artisan cubes:install --store`, or answer yes to its question). Save `$engine->reportDefinition()->toArray()` as the `definition` of a `Julitom3\Cubes\ReportEngine\Models\Report` with the `user_id` of its owner, query with `Report::ownedBy($user)` so users only reach their own reports, and run a saved one with `$report->engine()`.
 
 ### 2. Build reports
 
@@ -47,12 +48,12 @@ Cubes::engine()
     ->rows(['regions.name'])
     ->columns(['sales.year'])
     ->values(['Total sales' => 'sum(sales.amount)', 'sales.id'])
-    ->matrixRender();
+    ->cubeIt();
 ```
 
 - Every selected field is just its dot-notation key, `dataset.field`, as `Cubes::catalog()` exposes it. A value key may name its aggregation as `sum(sales.amount)`; without one it uses the first aggregation of the metric. To show another header, use the label as the array key: `['Total sales' => 'sum(sales.amount)']`.
-- `get()` returns flat rows, `matrixRender()` returns a `MatrixRenderDto` that serializes to `headers` and `body.rows`, and `build()` returns the query builder.
-- `reportDefinition()` and `queryDefinition()` return the DTOs of each step; the `QueryDefinitionDto` has one DTO per SQL clause (from, selects, joins, group by, order by).
+- `flatResult()` returns flat rows, `cubeIt()` returns a `MatrixRenderDto` that serializes to `headers` and `body.rows`, and `toSql()` returns the readable SQL with its bindings, without running it.
+- `reportDefinition()->toArray()` returns the selection in the same shape the engine receives; save it to rebuild the report later. The query definition and the query builder are internal: do not call them or add SQL to the builder from application code.
 - `ReportEngine` only orchestrates: the graph (`DatasetGraphDefinition`), root (`DatasetTraversalResolver`), paths (`DatasetPathDefinition`), clause factories, `SqlCompiler`, and the matrix tree factory and walkers each own their step.
 - For drag-and-drop frontends, send `Cubes::catalog()` as the palette and pass only the keys of the dropped fields back to `rows()`, `columns()`, and `values()`; metrics list their value keys in `values`.
 

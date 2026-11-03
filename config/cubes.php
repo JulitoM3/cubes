@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Julitom3\Cubes\ReportEngine\Models\Report;
+
 return [
 
     /*
@@ -37,4 +39,21 @@ return [
 
     'connection' => null,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Report Storing
+    |--------------------------------------------------------------------------
+    |
+    | When a report is stored, it is saved in the database. The table name is
+    | defined here. You can also define a custom model to use instead of the
+    | default one. Every report belongs to the user that saved it; leave the
+    | user model null to use the model of the default auth provider.
+    |
+    */
+
+    'database' => [
+        'table' => 'cubes_reports',
+        'model' => Report::class,
+        'user_model' => null,
+    ],
 ];

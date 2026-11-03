@@ -17,6 +17,7 @@ return [
         'invalid_aggregation' => 'La agregación [:aggregation] no está permitida para el campo [:field].',
         'no_path' => 'No hay relaciones que conecten el dataset [:from] con [:to].',
         'empty_report' => 'El reporte necesita al menos una fila, columna o valor.',
+        'invalid_user_model' => 'El modelo de usuario [:model] del almacén de reportes debe ser un modelo Eloquent; defínelo en cubes.database.user_model.',
     ],
 
     'commands' => [
@@ -27,6 +28,8 @@ return [
         'auto_discover_disabled' => 'El autodescubrimiento de modelos está deshabilitado; los modelos vienen de config/cubes.models.',
         'no_models' => 'No se encontró ningún modelo Cubable.',
         'installed' => 'Cubes se instaló correctamente.',
+        'store_question' => '¿Deseas instalar el almacén de reportes? Publica y ejecuta la migración de la tabla de reportes guardados.',
+        'store_installed' => 'El almacén de reportes está listo; guarda reportes con el modelo Report.',
         'next_steps' => 'Agrega el trait Cubable a tus modelos y define sus dimensiones, métricas y relaciones en cubeSchema().',
     ],
 ];

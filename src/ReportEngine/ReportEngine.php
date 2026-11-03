@@ -87,14 +87,22 @@ final readonly class ReportEngine
         return $this->reportDefinition->create();
     }
 
-    public function queryDefinition(): QueryDefinitionDto
+    private function queryDefinition(): QueryDefinitionDto
     {
         return $this->queryDefinition->create($this->reportDefinition());
     }
 
-    public function build(): Builder
+    private function build(): Builder
     {
         return $this->sqlCompiler->compile($this->queryDefinition());
+    }
+
+    /**
+     * The SQL of the report with its bindings in place, to read while developing; it is not executed.
+     */
+    public function toSql(): string
+    {
+        return $this->build()->toRawSql();
     }
 
     /**
@@ -102,7 +110,7 @@ final readonly class ReportEngine
      *
      * @return Collection<int, array<string, mixed>>
      */
-    public function get(): Collection
+    public function flatResult(): Collection
     {
         $queryDefinition = $this->queryDefinition();
 
@@ -120,7 +128,7 @@ final readonly class ReportEngine
     /**
      * The pivot table, ready to render with any frontend.
      */
-    public function matrixRender(): MatrixRenderDto
+    public function cubeIt(): MatrixRenderDto
     {
         $reportDefinition = $this->reportDefinition();
         $queryDefinition = $this->queryDefinition->create($reportDefinition);

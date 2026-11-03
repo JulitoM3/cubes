@@ -111,7 +111,6 @@ it('joins through a has many relation declared on the other side', function () {
         ->from('stores')
         ->rows(['stores.name'])
         ->values(['sales.amount'])
-        ->build()
         ->toSql();
 
     expect($sql)->toContain('left join "sales" on "stores"."id" = "sales"."store_id"');

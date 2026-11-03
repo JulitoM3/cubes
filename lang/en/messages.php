@@ -17,6 +17,7 @@ return [
         'invalid_aggregation' => 'The aggregation [:aggregation] is not allowed for the field [:field].',
         'no_path' => 'There are no relations that connect the dataset [:from] with [:to].',
         'empty_report' => 'The report needs at least one row, column, or value.',
+        'invalid_user_model' => 'The user model [:model] of the reports store must be an Eloquent model; set it in cubes.database.user_model.',
     ],
 
     'commands' => [
@@ -27,6 +28,8 @@ return [
         'auto_discover_disabled' => 'Model auto-discovery is disabled; the models come from config/cubes.models.',
         'no_models' => 'No Cubable models were found.',
         'installed' => 'Cubes installed successfully.',
+        'store_question' => 'Do you want to install the reports store? It publishes and runs the migration of the saved reports table.',
+        'store_installed' => 'The reports store is ready; save reports with the Report model.',
         'next_steps' => 'Add the Cubable trait to your models and define their dimensions, metrics, and relations in cubeSchema().',
     ],
 ];
