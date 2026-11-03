@@ -9,16 +9,18 @@ use Julitom3\Cubes\Datasets\Contracts\DatasetContract;
 use Julitom3\Cubes\Datasets\DTOs\Dimension;
 use Julitom3\Cubes\Datasets\DTOs\FieldDefinitionDto;
 use Julitom3\Cubes\Datasets\Enums\Aggregation;
+use Julitom3\Cubes\ReportEngine\Definitions\DTOs\ValueDefinitionDto;
 
 /**
- * A field as the frontend palette shows it. Dropping it on rows, columns, or values sends its key back.
+ * A field as the frontend palette shows it. Dropping it on rows or columns sends its key back,
+ * and dropping it on values sends its key or one of its value keys, e.g. "sum(sales.amount)".
  *
  * @implements Arrayable<string, mixed>
  */
 final readonly class FieldPaletteDto implements Arrayable
 {
     /**
-     * @param  list<string>  $aggregations
+     * @param  list<string>  $values  One key per allowed aggregation, the default one first.
      */
     public function __construct(
         public string $key,
@@ -27,7 +29,7 @@ final readonly class FieldPaletteDto implements Arrayable
         public string $type,
         public string $format,
         public bool $pivotable,
-        public array $aggregations,
+        public array $values,
     ) {}
 
     public static function createFromField(DatasetContract $dataset, FieldDefinitionDto $field): self
@@ -39,14 +41,17 @@ final readonly class FieldPaletteDto implements Arrayable
             type: $field->type()->value,
             format: $field->format()->value,
             pivotable: $field instanceof Dimension && $field->pivotable,
-            aggregations: $field->isDimension()
+            values: $field->isDimension()
                 ? []
-                : array_map(fn (Aggregation $aggregation): string => $aggregation->value, $field->allowedAggregations()),
+                : array_map(
+                    fn (Aggregation $aggregation): string => (new ValueDefinitionDto($dataset, $field, $aggregation))->key(),
+                    $field->allowedAggregations(),
+                ),
         );
     }
 
     /**
-     * @return array{key: string, dataset: string, label: string, type: string, format: string, pivotable: bool, aggregations: list<string>}
+     * @return array{key: string, dataset: string, label: string, type: string, format: string, pivotable: bool, values: list<string>}
      */
     public function toArray(): array
     {
@@ -57,7 +62,7 @@ final readonly class FieldPaletteDto implements Arrayable
             'type' => $this->type,
             'format' => $this->format,
             'pivotable' => $this->pivotable,
-            'aggregations' => $this->aggregations,
+            'values' => $this->values,
         ];
     }
 }

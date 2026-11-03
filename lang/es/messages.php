@@ -12,7 +12,7 @@ return [
         'field_not_found' => 'El campo [:field] no existe en el dataset [:dataset].',
         'invalid_field_reference' => 'La referencia [:reference] debe tener el formato "dataset.campo".',
         'invalid_identifier' => 'El identificador [:identifier] solo puede contener letras, números y guiones bajos.',
-        'invalid_selection' => 'Cada campo seleccionado debe ser un arreglo con una "key", y su "aggregation" y "label" deben ser textos.',
+        'invalid_selection' => 'Cada campo seleccionado debe ser una key del catálogo, como "regions.name" o "sum(sales.amount)".',
         'not_a_dimension' => 'El campo [:field] es una métrica y no se puede usar como fila o columna.',
         'invalid_aggregation' => 'La agregación [:aggregation] no está permitida para el campo [:field].',
         'no_path' => 'No hay relaciones que conecten el dataset [:from] con [:to].',

@@ -46,7 +46,7 @@ final readonly class ReportEngine
     }
 
     /**
-     * Group the rows by the given fields, e.g. [["key" => "regions.name"]].
+     * Group the rows by the given field keys of Cubes::catalog(), e.g. ["regions.name"].
      *
      * @param  array<array-key, mixed>  $rows
      */
@@ -58,7 +58,7 @@ final readonly class ReportEngine
     }
 
     /**
-     * Pivot the columns by the given fields, e.g. [["key" => "sales.year"]].
+     * Pivot the columns by the given field keys of Cubes::catalog(), e.g. ["sales.year"].
      *
      * @param  array<array-key, mixed>  $columns
      */
@@ -70,7 +70,8 @@ final readonly class ReportEngine
     }
 
     /**
-     * Aggregate the given fields, e.g. [["key" => "sales.amount", "aggregation" => "sum", "label" => "Total"]].
+     * Aggregate the given value keys, e.g. ["Total" => "sum(sales.amount)", "sales.id"]; a key without an
+     * aggregation uses the default one of the field, and a string array key is the label to show.
      *
      * @param  array<array-key, mixed>  $values
      */

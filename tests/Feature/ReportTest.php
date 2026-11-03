@@ -7,8 +7,8 @@ use Julitom3\Cubes\Facades\Cubes;
 
 it('aggregates a value grouped by a related dataset, joining through intermediate tables', function () {
     $rows = Cubes::engine()
-        ->rows([['key' => 'regions.name']])
-        ->values([['key' => 'sales.amount', 'aggregation' => 'sum']])
+        ->rows(['regions.name'])
+        ->values(['sum(sales.amount)'])
         ->get();
 
     expect($rows->all())->toEqual([
@@ -20,8 +20,8 @@ it('aggregates a value grouped by a related dataset, joining through intermediat
 
 it('uses the dataset of the first value as the base table', function () {
     $sql = Cubes::engine()
-        ->rows([['key' => 'regions.name']])
-        ->values([['key' => 'sales.amount']])
+        ->rows(['regions.name'])
+        ->values(['sales.amount'])
         ->build()
         ->toSql();
 
@@ -32,8 +32,8 @@ it('uses the dataset of the first value as the base table', function () {
 
 it('joins each table only once when several fields share the path', function () {
     $sql = Cubes::engine()
-        ->rows([['key' => 'regions.name'], ['key' => 'stores.name']])
-        ->values([['key' => 'sales.amount']])
+        ->rows(['regions.name', 'stores.name'])
+        ->values(['sales.amount'])
         ->build()
         ->toSql();
 
@@ -44,8 +44,8 @@ it('joins each table only once when several fields share the path', function () 
 it('walks relations in reverse when the base table is set explicitly', function () {
     $rows = Cubes::engine()
         ->from('regions')
-        ->rows([['key' => 'regions.name']])
-        ->values([['key' => 'sales.id', 'aggregation' => 'count']])
+        ->rows(['regions.name'])
+        ->values(['count(sales.id)'])
         ->get();
 
     expect($rows->mapWithKeys(fn (array $row): array => [$row['regions.name'] => $row['count(sales.id)']])->all())
@@ -54,8 +54,8 @@ it('walks relations in reverse when the base table is set explicitly', function 
 
 it('selects field expressions', function () {
     $rows = Cubes::engine()
-        ->rows([['key' => 'sales.short_year']])
-        ->values([['key' => 'sales.amount']])
+        ->rows(['sales.short_year'])
+        ->values(['sales.amount'])
         ->get();
 
     expect($rows->mapWithKeys(fn (array $row): array => [$row['sales.short_year'] => $row['sum(sales.amount)']])->all())
@@ -64,22 +64,28 @@ it('selects field expressions', function () {
 
 it('uses the first allowed aggregation by default and accepts names in any case', function () {
     $definition = Cubes::engine()
-        ->values([['key' => 'sales.amount'], ['key' => 'sales.amount', 'aggregation' => 'AVG'], ['key' => 'sales.id']])
+        ->values(['sales.amount', 'AVG(sales.amount)', 'sales.id'])
         ->reportDefinition();
 
-    expect(array_column($definition->toArray()['values'], 'aggregation'))->toBe(['sum', 'avg', 'count']);
+    expect($definition->toArray()['values'])->toBe(['sum(sales.amount)', 'avg(sales.amount)', 'count(sales.id)']);
 });
 
-it('accepts the palette items as the frontend sends them back, ignoring extra attributes', function () {
-    $field = Cubes::catalog()[0]['fields'][0];
+it('accepts the keys the catalog exposes', function () {
+    [$regions, , $sales] = Cubes::catalog();
 
-    $definition = Cubes::engine()->rows([$field])->reportDefinition();
+    $definition = Cubes::engine()
+        ->rows([$regions['fields'][0]['key']])
+        ->values([$sales['fields'][0]['key'], $sales['fields'][0]['values'][1]])
+        ->reportDefinition();
 
-    expect($definition->toArray()['rows'])->toBe([['key' => 'regions.name']]);
+    expect($definition->toArray())->toMatchArray([
+        'rows' => ['regions.name'],
+        'values' => ['sum(sales.amount)', 'avg(sales.amount)'],
+    ]);
 });
 
 it('keeps every report independent', function () {
-    Cubes::engine()->rows([['key' => 'regions.name']])->values([['key' => 'sales.amount']]);
+    Cubes::engine()->rows(['regions.name'])->values(['sales.amount']);
 
     expect(Cubes::engine()->reportDefinition()->toArray())
         ->toBe(['from' => null, 'rows' => [], 'columns' => [], 'values' => []]);
@@ -88,40 +94,40 @@ it('keeps every report independent', function () {
 it('describes the report in the same shape it receives', function () {
     $definition = Cubes::engine()
         ->from('sales')
-        ->rows([['key' => 'regions.name']])
-        ->columns([['key' => 'sales.year']])
-        ->values([['key' => 'sales.amount', 'aggregation' => 'avg', 'label' => 'Average']])
+        ->rows(['regions.name'])
+        ->columns(['sales.year'])
+        ->values(['Average' => 'avg(sales.amount)'])
         ->reportDefinition()
         ->toArray();
 
     expect($definition)->toBe([
         'from' => 'sales',
-        'rows' => [['key' => 'regions.name']],
-        'columns' => [['key' => 'sales.year']],
-        'values' => [['key' => 'sales.amount', 'aggregation' => 'avg', 'label' => 'Average']],
+        'rows' => ['regions.name'],
+        'columns' => ['sales.year'],
+        'values' => ['Average' => 'avg(sales.amount)'],
     ]);
 });
 
 it('rejects invalid selections', function (Closure $build, string $message) {
     expect($build)->toThrow(CubesException::class, $message);
 })->with([
-    'metric as row' => [fn () => Cubes::engine()->rows([['key' => 'sales.amount']]), 'The field [sales.amount] is a metric'],
-    'aggregation not allowed' => [fn () => Cubes::engine()->values([['key' => 'sales.amount', 'aggregation' => 'count']]), 'The aggregation [count] is not allowed'],
-    'unknown aggregation' => [fn () => Cubes::engine()->values([['key' => 'sales.amount', 'aggregation' => 'median']]), 'The aggregation [median] is not allowed'],
-    'unknown dataset' => [fn () => Cubes::engine()->rows([['key' => 'nope.name']]), 'The dataset [nope] is not registered.'],
-    'unknown field' => [fn () => Cubes::engine()->rows([['key' => 'sales.nope']]), 'The field [nope] does not exist in the dataset [sales].'],
-    'injected field' => [fn () => Cubes::engine()->rows([['key' => 'sales.year; drop table sales']]), 'does not exist in the dataset [sales].'],
-    'malformed key' => [fn () => Cubes::engine()->rows([['key' => 'sales']]), 'The field reference [sales] must use'],
-    'missing key' => [fn () => Cubes::engine()->rows([['field' => 'regions.name']]), 'must be an array with a "key"'],
-    'not an array' => [fn () => Cubes::engine()->rows(['regions.name']), 'must be an array with a "key"'],
-    'label not a string' => [fn () => Cubes::engine()->values([['key' => 'sales.amount', 'label' => ['x']]]), 'must be an array with a "key"'],
+    'metric as row' => [fn () => Cubes::engine()->rows(['sales.amount']), 'The field [sales.amount] is a metric'],
+    'aggregation not allowed' => [fn () => Cubes::engine()->values(['count(sales.amount)']), 'The aggregation [count] is not allowed'],
+    'unknown aggregation' => [fn () => Cubes::engine()->values(['median(sales.amount)']), 'The aggregation [median] is not allowed'],
+    'unknown dataset' => [fn () => Cubes::engine()->rows(['nope.name']), 'The dataset [nope] is not registered.'],
+    'unknown field' => [fn () => Cubes::engine()->rows(['sales.nope']), 'The field [nope] does not exist in the dataset [sales].'],
+    'injected field' => [fn () => Cubes::engine()->rows(['sales.year; drop table sales']), 'does not exist in the dataset [sales].'],
+    'malformed key' => [fn () => Cubes::engine()->rows(['sales']), 'The field reference [sales] must use'],
+    'aggregation of an unknown field' => [fn () => Cubes::engine()->values(['sum(sales.nope)']), 'The field [nope] does not exist in the dataset [sales].'],
+    'a palette item instead of its key' => [fn () => Cubes::engine()->rows([['key' => 'regions.name']]), 'must be a key from the catalog'],
+    'a value that is not a string' => [fn () => Cubes::engine()->values(['Total' => 10]), 'must be a key from the catalog'],
     'unknown base table' => [fn () => Cubes::engine()->from('nope'), 'The dataset [nope] is not registered.'],
 ]);
 
 it('fails when the datasets are not connected', function () {
     Cubes::engine()
-        ->rows([['key' => 'products.name']])
-        ->values([['key' => 'sales.amount']])
+        ->rows(['products.name'])
+        ->values(['sales.amount'])
         ->build();
 })->throws(CubesException::class, 'There are no relations that connect the dataset [sales] with [products].');
 
@@ -132,5 +138,5 @@ it('fails when the report is empty', function () {
 it('translates the exception messages', function () {
     app()->setLocale('es');
 
-    Cubes::engine()->rows([['key' => 'sales.amount']]);
+    Cubes::engine()->rows(['sales.amount']);
 })->throws(CubesException::class, 'El campo [sales.amount] es una métrica');

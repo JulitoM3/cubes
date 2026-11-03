@@ -53,7 +53,7 @@ class Cubes
     /**
      * Describe every registered dataset and its fields, ready to send to a frontend.
      *
-     * @return list<array{name: string, label: string, fields: list<array{key: string, dataset: string, label: string, type: string, format: string, pivotable: bool, aggregations: list<string>}>}>
+     * @return list<array{name: string, label: string, fields: list<array{key: string, dataset: string, label: string, type: string, format: string, pivotable: bool, values: list<string>}>}>
      */
     public function catalog(): array
     {

@@ -44,17 +44,17 @@ CubeSchema::make()
 use Julitom3\Cubes\Facades\Cubes;
 
 Cubes::engine()
-    ->rows([['key' => 'regions.name']])
-    ->columns([['key' => 'sales.year']])
-    ->values([['key' => 'sales.amount', 'aggregation' => 'sum', 'label' => 'Total sales']])
+    ->rows(['regions.name'])
+    ->columns(['sales.year'])
+    ->values(['Total sales' => 'sum(sales.amount)', 'sales.id'])
     ->matrixRender();
 ```
 
-- Every selected field is an array with a `key` such as `dataset.field`; values may add `aggregation` and `label`.
+- Every selected field is just its dot-notation key, `dataset.field`, as `Cubes::catalog()` exposes it. A value key may name its aggregation as `sum(sales.amount)`; without one it uses the first aggregation of the metric. To show another header, use the label as the array key: `['Total sales' => 'sum(sales.amount)']`.
 - `get()` returns flat rows, `matrixRender()` returns a `MatrixRenderDto` that serializes to `headers` and `body.rows`, and `build()` returns the query builder.
 - `reportDefinition()` and `queryDefinition()` return the DTOs of each step; the `QueryDefinitionDto` has one DTO per SQL clause (from, selects, joins, group by, order by).
 - `ReportEngine` only orchestrates: the graph (`DatasetGraphDefinition`), root (`DatasetTraversalResolver`), paths (`DatasetPathDefinition`), clause factories, `SqlCompiler`, and the matrix tree factory and walkers each own their step.
-- For drag-and-drop frontends, send `Cubes::catalog()` as the palette and pass the dropped items back to `rows()`, `columns()`, and `values()`.
+- For drag-and-drop frontends, send `Cubes::catalog()` as the palette and pass only the keys of the dropped fields back to `rows()`, `columns()`, and `values()`; metrics list their value keys in `values`.
 
 ## Anti-patterns
 

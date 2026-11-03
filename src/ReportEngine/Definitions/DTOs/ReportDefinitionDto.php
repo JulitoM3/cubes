@@ -41,21 +41,26 @@ final readonly class ReportDefinitionDto
     /**
      * The definition in the same shape the engine receives it.
      *
-     * @return array{from: string|null, rows: list<array{key: string}>, columns: list<array{key: string}>, values: list<array{key: string, aggregation: string, label: string|null}>}
+     * @return array{from: string|null, rows: list<string>, columns: list<string>, values: array<array-key, string>}
      */
     public function toArray(): array
     {
-        $dimension = fn (DimensionDefinitionDto $dimension): array => ['key' => $dimension->key()];
+        $key = fn (DimensionDefinitionDto $dimension): string => $dimension->key();
+        $values = [];
+
+        foreach ($this->values as $value) {
+            if ($value->customLabel === null) {
+                $values[] = $value->key();
+            } else {
+                $values[$value->customLabel] = $value->key();
+            }
+        }
 
         return [
             'from' => $this->from?->category(),
-            'rows' => array_map($dimension, $this->rows),
-            'columns' => array_map($dimension, $this->columns),
-            'values' => array_map(fn (ValueDefinitionDto $value): array => [
-                'key' => $value->dataset->reference($value->field),
-                'aggregation' => $value->aggregation->value,
-                'label' => $value->customLabel,
-            ], $this->values),
+            'rows' => array_map($key, $this->rows),
+            'columns' => array_map($key, $this->columns),
+            'values' => $values,
         ];
     }
 }

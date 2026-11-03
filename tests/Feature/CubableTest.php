@@ -109,8 +109,8 @@ it('joins through a has many relation declared on the other side', function () {
 
     $sql = Cubes::engine()
         ->from('stores')
-        ->rows([['key' => 'stores.name']])
-        ->values([['key' => 'sales.amount']])
+        ->rows(['stores.name'])
+        ->values(['sales.amount'])
         ->build()
         ->toSql();
 

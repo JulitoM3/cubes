@@ -43,9 +43,9 @@ it('describes the datasets with stable field keys', function () {
             'type' => 'metric',
             'format' => 'currency',
             'pivotable' => false,
-            'aggregations' => ['sum', 'avg', 'min', 'max'],
+            'values' => ['sum(sales.amount)', 'avg(sales.amount)', 'min(sales.amount)', 'max(sales.amount)'],
         ])
-        ->and($catalog[0]['fields'][0])->toMatchArray(['key' => 'regions.name', 'pivotable' => true, 'aggregations' => []]);
+        ->and($catalog[0]['fields'][0])->toMatchArray(['key' => 'regions.name', 'pivotable' => true, 'values' => []]);
 });
 
 it('registers models at runtime', function () {
@@ -62,7 +62,7 @@ it('registers models at runtime', function () {
     });
 
     expect(Cubes::dataset('catalog')->getField('name')->label)->toBe('Name')
-        ->and(Cubes::engine()->rows([['key' => 'catalog.name']])->get()->all())->toBe([['catalog.name' => 'Widget']]);
+        ->and(Cubes::engine()->rows(['catalog.name'])->get()->all())->toBe([['catalog.name' => 'Widget']]);
 });
 
 it('rejects classes that are not Cubable models', function (string $class) {
