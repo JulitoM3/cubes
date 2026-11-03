@@ -17,6 +17,7 @@ return [
         'invalid_aggregation' => 'La agregación [:aggregation] no está permitida para el campo [:field].',
         'no_path' => 'No hay relaciones que conecten el dataset [:from] con [:to].',
         'empty_report' => 'El reporte necesita al menos una fila, columna o valor.',
+        'invalid_report_model' => 'El modelo de reportes [:model] debe extender Julitom3\Cubes\ReportEngine\Models\Report; defínelo en cubes.database.model.',
         'invalid_user_model' => 'El modelo de usuario [:model] del almacén de reportes debe ser un modelo Eloquent; defínelo en cubes.database.user_model.',
     ],
 

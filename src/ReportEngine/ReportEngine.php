@@ -14,6 +14,7 @@ use Julitom3\Cubes\ReportEngine\Definitions\QueryDefinition;
 use Julitom3\Cubes\ReportEngine\Definitions\ReportDefinition;
 use Julitom3\Cubes\ReportEngine\Matrix\MatrixRenderFactory;
 use Julitom3\Cubes\ReportEngine\Matrix\MatrixTreeFactory;
+use Julitom3\Cubes\ReportEngine\Models\Report;
 use Julitom3\Cubes\ReportEngine\Resolvers\FieldsResolver;
 use Julitom3\Cubes\ReportEngine\SqlCompiler\SqlCompiler;
 
@@ -139,6 +140,21 @@ final readonly class ReportEngine
         );
 
         return $this->matrixRenderFactory->create($layout);
+    }
+
+    /**
+     * Save the report as a global report with the model of cubes.database.model; chain
+     * withOwner() on the result to give it to a user instead.
+     */
+    public function storeAs(string $name, ?string $description = null): Report
+    {
+        $model = Report::modelClass();
+
+        return $model::create([
+            'name' => $name,
+            'description' => $description,
+            'definition' => $this->reportDefinition()->toArray(),
+        ]);
     }
 
     /**

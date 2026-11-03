@@ -37,7 +37,7 @@ CubeSchema::make()
 - Use `->category()` to name the dataset something other than its table. For SQL views, create a model whose `$table` is the view.
 - With `cubes.auto_discover` true, Cubable models in `cubes.discover_paths` are registered automatically; with it false, list them in `cubes.models`. Run `php artisan cubes:list` to check what was registered.
 - Do not write dataset classes or generate them: the Cubable model is the only source.
-- To save reports, install the store (`php artisan cubes:install --store`, or answer yes to its question). Save `$engine->reportDefinition()->toArray()` as the `definition` of a `Julitom3\Cubes\ReportEngine\Models\Report` with the `user_id` of its owner, query with `Report::ownedBy($user)` so users only reach their own reports, and run a saved one with `$report->engine()`.
+- To save reports, install the store (`php artisan cubes:install --store`, or answer yes to its question). `$engine->storeAs($name, $description)` saves a global `Julitom3\Cubes\ReportEngine\Models\Report` (or the model of `cubes.database.model`), and `->withOwner($user)` gives it to a user. Query with `Report::visibleTo($user)` (their own and the global ones), `ownedBy($user)`, or `global()`, and run a saved one with `$report->engine()`. Do not create reports by hand or pass `user_id` from the request.
 
 ### 2. Build reports
 

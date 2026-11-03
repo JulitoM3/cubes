@@ -15,7 +15,7 @@ return new class extends Migration
 
         Schema::create((new Report)->getTable(), function (Blueprint $table) use ($userModel): void {
             $table->id();
-            $table->foreignIdFor($userModel, 'user_id')->constrained((new $userModel)->getTable())->cascadeOnDelete();
+            $table->foreignIdFor($userModel, 'user_id')->nullable()->constrained((new $userModel)->getTable())->cascadeOnDelete();
             $table->string('name');
             $table->text('description')->nullable();
             $table->json('definition');

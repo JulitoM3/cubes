@@ -258,9 +258,9 @@ Las keys, agregaciones y datasets se validan contra los datasets registrados, y 
 
 ### Guardar reportes
 
-El almacén de reportes guarda la definición de cada reporte en la tabla `cubes_reports`, junto con el usuario que lo creó. Instálalo respondiendo que sí a la pregunta de `cubes:install`, o con `php artisan cubes:install --store`: publica la migración y ejecuta `php artisan migrate`.
+El almacén de reportes guarda la definición de cada reporte en la tabla `cubes_reports`. Un reporte puede tener un dueño o ser global, visible para todos los usuarios. Instálalo respondiendo que sí a la pregunta de `cubes:install`, o con `php artisan cubes:install --store`: publica la migración y ejecuta `php artisan migrate`.
 
-La tabla tiene `id`, `user_id` (llave foránea al usuario, que borra sus reportes al borrarlo), `name`, `description`, `definition` (json) y timestamps. Su nombre y los modelos se configuran en `config/cubes.php`:
+La tabla tiene `id`, `user_id` (llave foránea al dueño; `null` en los reportes globales, y al borrar un usuario se borran sus reportes), `name`, `description`, `definition` (json) y timestamps. Su nombre y los modelos se configuran en `config/cubes.php`:
 
 ```php
 'database' => [
@@ -270,21 +270,22 @@ La tabla tiene `id`, `user_id` (llave foránea al usuario, que borra sus reporte
 ],
 ```
 
-Guarda la definición del engine y vuelve a ejecutarla con `engine()`. Consulta siempre con `ownedBy()` para que cada usuario solo entre a sus reportes:
+`storeAs()` guarda el reporte del engine como global con el modelo de `cubes.database.model`, y `withOwner()` se lo asigna a un usuario. Vuelve a ejecutar un reporte guardado con `engine()`, y consulta siempre con `visibleTo()` para que cada usuario solo entre a sus reportes y a los globales:
 
 ```php
 use Julitom3\Cubes\ReportEngine\Models\Report;
 
-$report = Report::create([
-    'user_id' => $request->user()->id,
-    'name' => 'Ventas por región',
-    'definition' => $engine->reportDefinition()->toArray(),
-]);
+$engine->storeAs('Ventas por región');                                 // global
+$engine->storeAs('Mis ventas', 'Solo las mías')->withOwner($request->user()); // con dueño
 
-$reports = Report::ownedBy($request->user())->latest()->get();
+$reports = Report::visibleTo($request->user())->latest()->get();       // los suyos y los globales
+Report::ownedBy($request->user())->get();                              // solo los suyos
+Report::global()->get();                                               // solo los globales
 
-Report::ownedBy($request->user())->findOrFail($id)->engine()->cubeIt();
+Report::visibleTo($request->user())->findOrFail($id)->engine()->cubeIt();
 ```
+
+`withOwner()` guarda el dueño en un segundo paso, así que el reporte es global por un momento. Si nadie debe verlo en ese tiempo, envuelve las dos llamadas en `DB::transaction()`.
 
 <a id="es-creditos"></a>
 
@@ -543,9 +544,9 @@ Keys, aggregations, and datasets are validated against the registered datasets, 
 
 ### Saving Reports
 
-The reports store saves the definition of every report in the `cubes_reports` table, together with the user who created it. Install it by answering yes to the question of `cubes:install`, or with `php artisan cubes:install --store`: it publishes the migration and runs `php artisan migrate`.
+The reports store saves the definition of every report in the `cubes_reports` table. A report can have an owner or be global, visible to every user. Install it by answering yes to the question of `cubes:install`, or with `php artisan cubes:install --store`: it publishes the migration and runs `php artisan migrate`.
 
-The table has `id`, `user_id` (a foreign key to the user that deletes their reports when the user is deleted), `name`, `description`, `definition` (json), and timestamps. Its name and the models are configured in `config/cubes.php`:
+The table has `id`, `user_id` (a foreign key to the owner; `null` on global reports, and deleting a user deletes their reports), `name`, `description`, `definition` (json), and timestamps. Its name and the models are configured in `config/cubes.php`:
 
 ```php
 'database' => [
@@ -555,21 +556,22 @@ The table has `id`, `user_id` (a foreign key to the user that deletes their repo
 ],
 ```
 
-Save the definition of the engine and run it again with `engine()`. Always query through `ownedBy()` so every user only reaches their own reports:
+`storeAs()` saves the report of the engine as a global report with the model of `cubes.database.model`, and `withOwner()` gives it to a user. Run a saved report again with `engine()`, and always query through `visibleTo()` so every user only reaches their own reports and the global ones:
 
 ```php
 use Julitom3\Cubes\ReportEngine\Models\Report;
 
-$report = Report::create([
-    'user_id' => $request->user()->id,
-    'name' => 'Sales by region',
-    'definition' => $engine->reportDefinition()->toArray(),
-]);
+$engine->storeAs('Sales by region');                                  // global
+$engine->storeAs('My sales', 'Only mine')->withOwner($request->user()); // with an owner
 
-$reports = Report::ownedBy($request->user())->latest()->get();
+$reports = Report::visibleTo($request->user())->latest()->get();     // their own and the global ones
+Report::ownedBy($request->user())->get();                            // only their own
+Report::global()->get();                                             // only the global ones
 
-Report::ownedBy($request->user())->findOrFail($id)->engine()->cubeIt();
+Report::visibleTo($request->user())->findOrFail($id)->engine()->cubeIt();
 ```
+
+`withOwner()` saves the owner in a second step, so the report is global for a moment. If nobody may see it in between, wrap both calls in `DB::transaction()`.
 
 <a id="en-credits"></a>
 

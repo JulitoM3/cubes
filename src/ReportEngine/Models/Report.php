@@ -12,13 +12,14 @@ use Julitom3\Cubes\Facades\Cubes;
 use Julitom3\Cubes\ReportEngine\ReportEngine;
 
 /**
- * A report a user saved, holding the definition the engine receives.
+ * A saved report, holding the definition the engine receives.
  *
- * Save one with the shape of ReportEngine::reportDefinition()->toArray(), and
- * query through ownedBy() so every user only reaches their own reports.
+ * A report without a user is global. Save one with ReportEngine::storeAs(), give it to a
+ * user with withOwner(), and query through visibleTo() or ownedBy() so every user only
+ * reaches their own reports and the global ones.
  *
  * @property int $id
- * @property int|string $user_id
+ * @property int|string|null $user_id
  * @property string $name
  * @property string|null $description
  * @property array{from?: string|null, rows?: list<string>, columns?: list<string>, values?: array<array-key, string>} $definition
@@ -32,6 +33,22 @@ class Report extends Model
         $table = config('cubes.database.table');
 
         return is_string($table) ? $table : 'cubes_reports';
+    }
+
+    /**
+     * The report model from cubes.database.model, this one or a model that extends it.
+     *
+     * @return class-string<self>
+     */
+    public static function modelClass(): string
+    {
+        $model = config('cubes.database.model') ?? self::class;
+
+        if (! is_string($model) || ! is_a($model, self::class, true)) {
+            throw CubesException::invalidReportModel(is_string($model) ? $model : get_debug_type($model));
+        }
+
+        return $model;
     }
 
     /**
@@ -59,13 +76,50 @@ class Report extends Model
     }
 
     /**
-     * Only the reports the given user saved.
+     * Give the report to the given user, so it stops being global.
+     */
+    public function withOwner(Model $user): static
+    {
+        $this->user()->associate($user)->save();
+
+        return $this;
+    }
+
+    public function isGlobal(): bool
+    {
+        return $this->user_id === null;
+    }
+
+    /**
+     * Only the reports of the given user.
      *
      * @param  Builder<static>  $query
      */
     public function scopeOwnedBy(Builder $query, Model $user): void
     {
         $query->where($this->qualifyColumn('user_id'), $user->getKey());
+    }
+
+    /**
+     * Only the reports without a user, which every user can reach.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeGlobal(Builder $query): void
+    {
+        $query->whereNull($this->qualifyColumn('user_id'));
+    }
+
+    /**
+     * The reports the given user can reach: their own and the global ones.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeVisibleTo(Builder $query, Model $user): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->where($this->qualifyColumn('user_id'), $user->getKey())
+            ->orWhereNull($this->qualifyColumn('user_id')));
     }
 
     /**
