@@ -11,25 +11,25 @@ use Julitom3\Cubes\ReportEngine\Definitions\DTOs\DimensionDefinitionDto;
 use Julitom3\Cubes\ReportEngine\Definitions\DTOs\ValueDefinitionDto;
 
 /**
- * Resolve the fields a frontend sends, e.g. ["key" => "regions.name"], against the registered datasets.
+ * Resolve the keys a frontend sends, the same ones Cubes::catalog() exposes, against the registered datasets.
  *
- * Only the key, the aggregation, and the label are read; any other attribute of a dropped
- * palette item is ignored, and a key that no dataset exposes is rejected.
+ * Dimensions are keys such as "regions.name". Values are keys such as "sales.amount", which use the
+ * default aggregation of the field, or "sum(sales.amount)"; a string array key is the label to show.
  */
 final readonly class FieldsResolver
 {
     public function __construct(private DatasetRegistry $registry) {}
 
     /**
-     * @param  array<array-key, mixed>  $fields
+     * @param  array<array-key, mixed>  $keys
      * @return list<DimensionDefinitionDto>
      */
-    public function dimensions(array $fields): array
+    public function dimensions(array $keys): array
     {
         $dimensions = [];
 
-        foreach ($fields as $field) {
-            $key = $this->string($field, 'key') ?? throw CubesException::invalidSelection();
+        foreach ($keys as $key) {
+            $key = $this->key($key);
             [$dataset, $definition] = $this->registry->resolve($key);
 
             if (! $definition->isDimension()) {
@@ -43,18 +43,23 @@ final readonly class FieldsResolver
     }
 
     /**
-     * @param  array<array-key, mixed>  $fields
+     * @param  array<array-key, mixed>  $keys
      * @return list<ValueDefinitionDto>
      */
-    public function values(array $fields): array
+    public function values(array $keys): array
     {
         $values = [];
 
-        foreach ($fields as $field) {
-            $key = $this->string($field, 'key') ?? throw CubesException::invalidSelection();
+        foreach ($keys as $label => $key) {
+            $key = $this->key($key);
+            $name = null;
+
+            if (preg_match('/^(\w+)\((.+)\)$/', $key, $matches) === 1) {
+                [, $name, $key] = $matches;
+            }
+
             [$dataset, $definition] = $this->registry->resolve($key);
 
-            $name = $this->string($field, 'aggregation');
             $aggregation = $name === null
                 ? $definition->defaultAggregation()
                 : Aggregation::fromName($name) ?? throw CubesException::invalidAggregation($key, $name);
@@ -63,27 +68,14 @@ final readonly class FieldsResolver
                 throw CubesException::invalidAggregation($key, $aggregation->value);
             }
 
-            $values[] = new ValueDefinitionDto($dataset, $definition, $aggregation, $this->string($field, 'label'));
+            $values[] = new ValueDefinitionDto($dataset, $definition, $aggregation, is_string($label) ? $label : null);
         }
 
         return $values;
     }
 
-    /**
-     * Read an optional string attribute of a field, rejecting fields that are not arrays.
-     */
-    private function string(mixed $field, string $attribute): ?string
+    private function key(mixed $key): string
     {
-        if (! is_array($field)) {
-            throw CubesException::invalidSelection();
-        }
-
-        $value = $field[$attribute] ?? null;
-
-        if ($value !== null && ! is_string($value)) {
-            throw CubesException::invalidSelection();
-        }
-
-        return $value;
+        return is_string($key) ? $key : throw CubesException::invalidSelection();
     }
 }

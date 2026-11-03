@@ -17,7 +17,7 @@ final readonly class CatalogFactory
     public function __construct(private DatasetRegistry $registry) {}
 
     /**
-     * @return list<array{name: string, label: string, fields: list<array{key: string, dataset: string, label: string, type: string, format: string, pivotable: bool, aggregations: list<string>}>}>
+     * @return list<array{name: string, label: string, fields: list<array{key: string, dataset: string, label: string, type: string, format: string, pivotable: bool, values: list<string>}>}>
      */
     public function create(): array
     {

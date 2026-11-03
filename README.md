@@ -24,7 +24,7 @@
 
 Un motor de reportes tipo tabla dinámica para Laravel. Describe tus tablas como datasets, elige filas, columnas y valores, y Cubes resuelve los joins, construye la consulta y devuelve una matriz que cualquier frontend (Blade, Livewire, Vue, React, Angular) puede renderizar.
 
-**Contenido:** [Instalación](#es-instalacion) · [Datasets](#es-datasets) · [Relaciones](#es-relaciones) · [Generar datasets](#es-generar) · [Uso](#es-uso) · [Cómo se construye un reporte](#es-construccion) · [Construir un frontend](#es-frontend) · [Créditos y licencia](#es-creditos)
+**Contenido:** [Instalación](#es-instalacion) · [Modelos reportables](#es-datasets) · [Relaciones](#es-relaciones) · [Registrar los modelos](#es-generar) · [Uso](#es-uso) · [Cómo se construye un reporte](#es-construccion) · [Construir un frontend](#es-frontend) · [Créditos y licencia](#es-creditos)
 
 <a id="es-instalacion"></a>
 
@@ -40,8 +40,7 @@ Después ejecuta el instalador, que publica el archivo de configuración y las t
 
 ```bash
 php artisan cubes:install
-php artisan cubes:install --with-stubs   # publica también el stub de los datasets para personalizarlo
-php artisan cubes:install --force        # sobrescribe los archivos que ya publicaste
+php artisan cubes:install --force   # sobrescribe los archivos que ya publicaste
 ```
 
 También puedes publicar cada recurso por separado:
@@ -49,121 +48,110 @@ También puedes publicar cada recurso por separado:
 ```bash
 php artisan vendor:publish --tag="cubes-config"
 php artisan vendor:publish --tag="cubes-lang"
-php artisan vendor:publish --tag="cubes-stubs"
 ```
 
 <a id="es-datasets"></a>
 
-## Datasets
+## Modelos reportables
 
-Un dataset describe una tabla: los campos que los reportes pueden usar y sus relaciones con otros datasets.
+Cada modelo Eloquent que usa el trait `Cubable` es un dataset. En `cubeSchema()` declaras qué columnas son dimensiones, cuáles son métricas y qué relaciones del modelo conectan con otros modelos `Cubable`. El modelo es la única fuente: no hay clases de dataset que mantener aparte.
 
 ```php
-use Julitom3\Cubes\Datasets\Collections\FieldCollection;
-use Julitom3\Cubes\Datasets\Collections\RelationCollection;
-use Julitom3\Cubes\Datasets\Contracts\DatasetContract;
-use Julitom3\Cubes\Datasets\DTOs\FieldDefinitionDto;
-use Julitom3\Cubes\Datasets\DTOs\RelationDefinitionDto;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Julitom3\Cubes\Datasets\CubeSchema;
+use Julitom3\Cubes\Datasets\DTOs\Dimension;
+use Julitom3\Cubes\Datasets\DTOs\Metric;
+use Julitom3\Cubes\Datasets\DTOs\Relation;
 use Julitom3\Cubes\Datasets\Enums\Aggregation;
 use Julitom3\Cubes\Datasets\Enums\FieldFormat;
+use Julitom3\Cubes\Traits\Cubable;
 
-class SalesDataset extends DatasetContract
+class Sale extends Model
 {
-    public function table(): string
+    use Cubable;
+
+    protected $casts = ['amount' => 'decimal:2', 'sold_at' => 'datetime'];
+
+    public function store(): BelongsTo
     {
-        return 'sales';
+        return $this->belongsTo(Store::class);
     }
 
-    public function fields(): FieldCollection
+    public function cubeSchema(): CubeSchema
     {
-        return new FieldCollection([
-            FieldDefinitionDto::metric('amount', 'Monto', format: FieldFormat::Currency),
-            FieldDefinitionDto::metric('id', 'Número de ventas', [Aggregation::Count]),
-            FieldDefinitionDto::dimension('year', 'Año', FieldFormat::Year, pivotable: true),
-            FieldDefinitionDto::dimension('month', 'Mes', expression: 'MONTH(sales.sold_at)'),
-        ]);
-    }
-
-    public function relations(): RelationCollection
-    {
-        return new RelationCollection([
-            new RelationDefinitionDto('stores', 'store_id'), // sales.store_id = stores.id
-        ]);
+        return CubeSchema::make()
+            ->dimensions(
+                new Dimension('payment_method', 'Método de pago'),
+                new Dimension('year', 'Año', FieldFormat::Year, pivotable: true, expression: 'YEAR(sales.sold_at)'),
+            )
+            ->metrics(
+                new Metric('amount', 'Monto'),
+                new Metric('id', 'Número de ventas', [Aggregation::Count]),
+            )
+            ->relations(new Relation('store'));
     }
 }
 ```
 
-Registra tus datasets en `config/cubes.php`:
-
-```php
-'datasets' => [
-    App\Cubes\Datasets\RegionsDataset::class,
-    App\Cubes\Datasets\StoresDataset::class,
-    App\Cubes\Datasets\SalesDataset::class,
-],
-```
-
-Las dimensiones se usan como filas y columnas; las métricas se agregan como valores. La `expression` de un campo es SQL que tú escribes en el dataset; nunca se toma de lo que envía el reporte.
+- **`Dimension`** es un campo por el que se agrupan filas y columnas: `new Dimension(columna, etiqueta, formato, pivotable, expression)`. Como valor solo se puede contar.
+- **`Metric`** es un campo numérico que se agrega como valor: `new Metric(columna, etiqueta, agregaciones, formato, expression)`. Por defecto permite `sum`, `avg`, `min` y `max`; la primera de la lista es la que se usa si el reporte no pide otra.
+- **Solo la columna es obligatoria.** La etiqueta por defecto sale del nombre de la columna (`payment_method` → `Payment Method`). Si no indicas formato, se toma de los `$casts` del modelo (`decimal:2` → decimal, `datetime` → fecha y hora); sin cast, las dimensiones son texto y las métricas enteros.
+- **La `expression`** reemplaza a la columna en el SQL; el nombre de la columna queda como identificador del campo (`sales.year`). Es SQL que tú escribes en el modelo; nunca se toma de lo que envía el reporte.
+- **El dataset se llama como la tabla** (`sales.amount`). Usa `->category('ventas')` para darle otro nombre y no exponer el de la tabla, y `->label('Ventas')` para su etiqueta.
+- **Las vistas SQL también funcionan:** crea un modelo cuyo `$table` sea la vista.
 
 <a id="es-relaciones"></a>
 
 ### Relaciones
 
-Una `RelationDefinitionDto` describe cómo un dataset se une con otro: `new RelationDefinitionDto($table, $localKey, $foreignKey = 'id', $joinType = JoinType::Left)` significa `{tabla del dataset}.{localKey} = {table}.{foreignKey}`. Las tablas y llaves deben ser identificadores válidos.
+En `->relations()` pasas un `Relation` por cada método de relación del modelo. Cubes lee las llaves de la propia relación, así que no hace falta que la base de datos tenga llaves foráneas declaradas:
 
 ```php
-use Julitom3\Cubes\Datasets\Collections\RelationCollection;
-use Julitom3\Cubes\Datasets\DTOs\RelationDefinitionDto;
-use Julitom3\Cubes\Datasets\Enums\JoinType;
-
-public function relations(): RelationCollection
-{
-    return new RelationCollection([
-        new RelationDefinitionDto('stores', 'store_id'),                             // left join stores on sales.store_id = stores.id
-        new RelationDefinitionDto('products', 'product_id', 'id', JoinType::Inner),  // inner join products on sales.product_id = products.id
-    ]);
-}
+->relations(
+    new Relation('store'),                    // left join stores on sales.store_id = stores.id
+    new Relation('product', JoinType::Inner), // inner join products on sales.product_id = products.id
+)
 ```
 
-- Declara cada relación una sola vez, en cualquiera de los dos lados: Cubes recorre cada relación en ambos sentidos, así que `regions` llega a `sales` a través de `stores` sin declarar la inversa.
-- La tabla relacionada debe pertenecer a un dataset registrado; las relaciones hacia otras tablas se ignoran.
+- Se aceptan relaciones `BelongsTo`, `HasOne` y `HasMany`. Las uniones son `left join`, salvo que indiques otro `JoinType`.
+- Declara cada relación una sola vez, en cualquiera de los dos modelos: Cubes recorre cada relación en ambos sentidos, así que `regions` llega a `sales` a través de `stores` sin declarar la inversa.
+- El modelo relacionado también debe ser `Cubable`; las relaciones hacia otros modelos se ignoran.
 - Cuando un reporte usa varios datasets, Cubes sigue el camino más corto de relaciones desde el dataset base y convierte cada paso en un `JoinDefinitionDto`.
 
 <a id="es-generar"></a>
 
-### Generar datasets
+### Registrar los modelos
 
-Genera un dataset a partir del esquema de la base de datos. Las columnas se vuelven campos y las llaves foráneas de una sola columna se vuelven relaciones:
+En `config/cubes.php` eliges cómo encuentra Cubes tus modelos:
 
-```bash
-php artisan cubes:make-dataset sales
-php artisan cubes:make-dataset sales --empty   # sin campos
-php artisan cubes:make-dataset sales --force   # sobrescribir
+```php
+'auto_discover' => true,                  // busca los modelos Cubable en discover_paths
+'discover_paths' => [app_path('Models')],
+'models' => [],                           // con auto_discover en false, solo se registran estos
 ```
 
-O lista las tablas en `cubes.generator.tables` y genéralas todas. Los datasets que ya existen se omiten, a menos que uses `--force`:
-
-```bash
-php artisan cubes:sync
-```
-
-Todos los campos generados son dimensiones; cambia a `FieldDefinitionDto::metric()` los que quieras agregar como valores.
+- Con `auto_discover` en `true`, Cubes revisa los archivos PHP de `discover_paths`, incluidas las subcarpetas, y registra cada modelo que use `Cubable`.
+- Con `auto_discover` en `false`, solo se registran los modelos que listes en `models`.
+- Los modelos se descubren la primera vez que un reporte los necesita, no en cada request.
+- También puedes registrar un modelo en tiempo de ejecución con `Cubes::register(Sale::class)`.
+- `php artisan cubes:list` muestra los modelos registrados con su dataset, tabla, número de dimensiones y métricas, y relaciones. Si un modelo está mal definido, el error aparece ahí.
 
 <a id="es-uso"></a>
 
 ## Uso
 
-El usuario arrastra campos desde una paleta hacia filas, columnas y valores. Cada campo soltado es un arreglo con la `key` del campo, y los valores pueden agregar una `aggregation` y un `label` para mostrar. El `ReportEngine` resuelve cada key contra los datasets registrados, encuentra el camino más corto entre ellos y une cada tabla una sola vez:
+El usuario arrastra campos desde una paleta hacia filas, columnas y valores. Cada campo soltado se envía solo con su `key` en notación de punto, `dataset.campo`, tal como la expone `Cubes::catalog()`. Un valor puede indicar la agregación como `sum(sales.amount)`; sin ella usa la primera agregación del `Metric`. Para mostrar otro texto en el encabezado, usa el label como llave del arreglo. El `ReportEngine` resuelve cada key contra los datasets registrados, encuentra el camino más corto entre ellos y une cada tabla una sola vez:
 
 ```php
 use Julitom3\Cubes\Facades\Cubes;
 
 $engine = Cubes::engine()
-    ->rows([['key' => 'regions.name']])
-    ->columns([['key' => 'sales.year']])
+    ->rows(['regions.name'])
+    ->columns(['sales.year'])
     ->values([
-        ['key' => 'sales.amount', 'aggregation' => 'sum', 'label' => 'Ventas totales'],
-        ['key' => 'sales.id', 'aggregation' => 'count'],
+        'Ventas totales' => 'sum(sales.amount)',
+        'count(sales.id)',
     ]);
 
 $engine->get();           // Colección de ['regions.name' => 'North', 'sales.year' => 2024, 'sum(sales.amount)' => 130, ...]
@@ -174,7 +162,7 @@ $engine->build();         // El query builder compilado
 `get()` y `matrixRender()` ejecutan la consulta cada vez que los llamas; si necesitas ambos, ten en cuenta que serán dos consultas. Cada engine contiene un solo reporte, así que llama a `Cubes::engine()` para cada uno. La tabla base es el dataset del primer valor. Usa `from()` para elegirla tú:
 
 ```php
-Cubes::engine()->from('regions')->rows([['key' => 'regions.name']])->values([['key' => 'sales.id', 'aggregation' => 'count']]);
+Cubes::engine()->from('regions')->rows(['regions.name'])->values(['count(sales.id)']);
 ```
 
 <a id="es-construccion"></a>
@@ -198,7 +186,7 @@ QueryDefinition                                                    MatrixDefinit
                                                                      ─► MatrixRenderDto
 ```
 
-1. **Campos.** `FieldsResolver` convierte los arreglos en `DimensionDefinitionDto` y `ValueDefinitionDto`, y rechaza las keys y agregaciones que ningún dataset expone. `ReportDefinition` los acumula y `$engine->reportDefinition()` devuelve el `ReportDefinitionDto`.
+1. **Campos.** `FieldsResolver` convierte las keys en `DimensionDefinitionDto` y `ValueDefinitionDto`, y rechaza las keys y agregaciones que ningún dataset expone. `ReportDefinition` los acumula y `$engine->reportDefinition()` devuelve el `ReportDefinitionDto`.
 2. **Grafo.** `DatasetGraphDefinition` arma un nodo (`DatasetNodeDto`) por tabla y una arista (`DatasetEdgeDto`) por relación en cada sentido. En una arista, `localKey` siempre pertenece a la tabla `from` y `foreignKey` a la tabla `to`.
 3. **Raíz.** `DatasetTraversalResolver` elige la tabla base: la de `from()`, si no la del primer valor y, si no hay valores, el dataset seleccionado con más relaciones. Las demás tablas seleccionadas son los destinos (`DatasetRootDto`).
 4. **Caminos.** `DatasetPathDefinition` busca el camino más corto a cada destino con BFS (`DatasetPathDto`), y `JoinDefinitionFactory` convierte cada par del camino en un `JoinDefinitionDto`, uniendo cada tabla una sola vez y nunca de nuevo la tabla base.
@@ -220,7 +208,14 @@ Para cambiar el SQL que se genera, modifica el DTO de la cláusula, su factory y
 
 ### Construir un frontend
 
-Envía a tu frontend la paleta de todos los datasets. Cada campo tiene una `key`, su `dataset`, `label`, `type` (`dimension` o `metric`), `format` y las `aggregations` permitidas; los nombres de tablas y columnas nunca se envían:
+Envía a tu frontend la paleta de todos los datasets. Cada campo tiene su `key`, su `dataset`, `label`, `type` (`dimension` o `metric`), `format`, `pivotable` y, en las métricas, las keys de valor que puede pedir (`values`), con la agregación por defecto primero:
+
+```json
+{ "key": "sales.amount", "dataset": "sales", "label": "Amount", "type": "metric", "format": "currency", "pivotable": false,
+  "values": ["sum(sales.amount)", "avg(sales.amount)", "min(sales.amount)", "max(sales.amount)"] }
+```
+
+El frontend solo devuelve esas keys: `rows` y `columns` son listas de keys de dimensiones, y `values` es una lista de keys de métricas o de keys de valor, con el label como llave cuando quiere otro encabezado:
 
 ```php
 Route::get('/reports/catalog', fn () => Cubes::catalog());
@@ -242,18 +237,20 @@ Route::post('/reports/preview', function (Request $request) {
 });
 ```
 
-El frontend puede devolver los elementos de la paleta tal como los soltó el usuario; solo se leen `key`, `aggregation` y `label`. `$engine->reportDefinition()->toArray()` devuelve la misma forma:
+`$engine->reportDefinition()->toArray()` devuelve la misma forma que recibe:
 
 ```json
 {
     "from": null,
-    "rows": [{ "key": "regions.name" }],
-    "columns": [{ "key": "sales.year" }],
-    "values": [{ "key": "sales.amount", "aggregation": "sum", "label": "Ventas totales" }]
+    "rows": ["regions.name"],
+    "columns": ["sales.year"],
+    "values": { "Ventas totales": "sum(sales.amount)", "0": "count(sales.id)" }
 }
 ```
 
-Las keys, agregaciones y datasets se validan contra los datasets registrados, y el SQL se construye solo a partir de las definiciones de los datasets, así que un reporte solo puede usar lo que tus datasets exponen. Los labels se muestran, nunca se compilan. Para no exponer nombres de tablas, sobrescribe `category()` en el dataset y dale un nombre lógico.
+Cuando hay labels, `values` viaja como objeto JSON. Los labels deben ser únicos y no numéricos: PHP convierte una llave como `"2024"` en un índice y el valor pierde su label. Además, JavaScript coloca primero las llaves numéricas de un objeto, así que si el orden de las columnas de valor importa, ponle label a todos los valores o ninguno.
+
+Las keys, agregaciones y datasets se validan contra los datasets registrados, y el SQL se construye solo a partir de las definiciones de los datasets, así que un reporte solo puede usar lo que tus datasets exponen. Los labels se muestran, nunca se compilan. La key usa la categoría del dataset, que por defecto es la tabla; para no exponer el nombre de la tabla, dale un nombre lógico con `->category('ventas')` en el `cubeSchema()` del modelo.
 
 <a id="es-creditos"></a>
 
@@ -278,7 +275,7 @@ Cubes es software de código abierto bajo la [licencia MIT](LICENSE.md).
 
 A pivot-table report engine for Laravel. Describe your tables as datasets, pick rows, columns, and values, and Cubes resolves the joins, builds the query, and returns a matrix that any frontend (Blade, Livewire, Vue, React, Angular) can render.
 
-**Contents:** [Installation](#en-installation) · [Datasets](#en-datasets) · [Relations](#en-relations) · [Generating datasets](#en-generating) · [Usage](#en-usage) · [How a report is built](#en-building) · [Building a frontend](#en-frontend) · [Credits and license](#en-credits)
+**Contents:** [Installation](#en-installation) · [Reportable models](#en-datasets) · [Relations](#en-relations) · [Registering models](#en-generating) · [Usage](#en-usage) · [How a report is built](#en-building) · [Building a frontend](#en-frontend) · [Credits and license](#en-credits)
 
 <a id="en-installation"></a>
 
@@ -294,8 +291,7 @@ Then run the installer, which publishes the configuration file and the translati
 
 ```bash
 php artisan cubes:install
-php artisan cubes:install --with-stubs   # also publish the dataset stub to customize it
-php artisan cubes:install --force        # overwrite files you already published
+php artisan cubes:install --force   # overwrite files you already published
 ```
 
 You can also publish each resource on its own:
@@ -303,121 +299,110 @@ You can also publish each resource on its own:
 ```bash
 php artisan vendor:publish --tag="cubes-config"
 php artisan vendor:publish --tag="cubes-lang"
-php artisan vendor:publish --tag="cubes-stubs"
 ```
 
 <a id="en-datasets"></a>
 
-## Datasets
+## Reportable Models
 
-A dataset describes a table: the fields reports can use and its relations to other datasets.
+Every Eloquent model that uses the `Cubable` trait is a dataset. In `cubeSchema()` you declare which columns are dimensions, which are metrics, and which relations of the model connect it with other `Cubable` models. The model is the only source: there are no separate dataset classes to keep in sync.
 
 ```php
-use Julitom3\Cubes\Datasets\Collections\FieldCollection;
-use Julitom3\Cubes\Datasets\Collections\RelationCollection;
-use Julitom3\Cubes\Datasets\Contracts\DatasetContract;
-use Julitom3\Cubes\Datasets\DTOs\FieldDefinitionDto;
-use Julitom3\Cubes\Datasets\DTOs\RelationDefinitionDto;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Julitom3\Cubes\Datasets\CubeSchema;
+use Julitom3\Cubes\Datasets\DTOs\Dimension;
+use Julitom3\Cubes\Datasets\DTOs\Metric;
+use Julitom3\Cubes\Datasets\DTOs\Relation;
 use Julitom3\Cubes\Datasets\Enums\Aggregation;
 use Julitom3\Cubes\Datasets\Enums\FieldFormat;
+use Julitom3\Cubes\Traits\Cubable;
 
-class SalesDataset extends DatasetContract
+class Sale extends Model
 {
-    public function table(): string
+    use Cubable;
+
+    protected $casts = ['amount' => 'decimal:2', 'sold_at' => 'datetime'];
+
+    public function store(): BelongsTo
     {
-        return 'sales';
+        return $this->belongsTo(Store::class);
     }
 
-    public function fields(): FieldCollection
+    public function cubeSchema(): CubeSchema
     {
-        return new FieldCollection([
-            FieldDefinitionDto::metric('amount', 'Amount', format: FieldFormat::Currency),
-            FieldDefinitionDto::metric('id', 'Sales count', [Aggregation::Count]),
-            FieldDefinitionDto::dimension('year', 'Year', FieldFormat::Year, pivotable: true),
-            FieldDefinitionDto::dimension('month', 'Month', expression: 'MONTH(sales.sold_at)'),
-        ]);
-    }
-
-    public function relations(): RelationCollection
-    {
-        return new RelationCollection([
-            new RelationDefinitionDto('stores', 'store_id'), // sales.store_id = stores.id
-        ]);
+        return CubeSchema::make()
+            ->dimensions(
+                new Dimension('payment_method', 'Payment method'),
+                new Dimension('year', 'Year', FieldFormat::Year, pivotable: true, expression: 'YEAR(sales.sold_at)'),
+            )
+            ->metrics(
+                new Metric('amount', 'Amount'),
+                new Metric('id', 'Sales count', [Aggregation::Count]),
+            )
+            ->relations(new Relation('store'));
     }
 }
 ```
 
-Register your datasets in `config/cubes.php`:
-
-```php
-'datasets' => [
-    App\Cubes\Datasets\RegionsDataset::class,
-    App\Cubes\Datasets\StoresDataset::class,
-    App\Cubes\Datasets\SalesDataset::class,
-],
-```
-
-Dimensions are used as rows and columns; metrics are aggregated as values. A field `expression` is raw SQL that you write in the dataset; it is never taken from report input.
+- **`Dimension`** is a field that rows and columns are grouped by: `new Dimension(column, label, format, pivotable, expression)`. As a value it can only be counted.
+- **`Metric`** is a numeric field aggregated as a value: `new Metric(column, label, aggregations, format, expression)`. It allows `sum`, `avg`, `min`, and `max` by default; the first one in the list is used when the report does not ask for another.
+- **Only the column is required.** The label defaults to the column name (`payment_method` → `Payment Method`). Without a format, it comes from the model `$casts` (`decimal:2` → decimal, `datetime` → date and time); without a cast, dimensions are text and metrics are integers.
+- **The `expression`** replaces the column in the SQL; the column name stays as the identifier of the field (`sales.year`). It is SQL that you write in the model; it is never taken from report input.
+- **The dataset is named after the table** (`sales.amount`). Use `->category('revenue')` to name it otherwise and keep the table name private, and `->label('Revenue')` for its label.
+- **SQL views work too:** create a model whose `$table` is the view.
 
 <a id="en-relations"></a>
 
 ### Relations
 
-A `RelationDefinitionDto` describes how a dataset joins another one: `new RelationDefinitionDto($table, $localKey, $foreignKey = 'id', $joinType = JoinType::Left)` means `{dataset table}.{localKey} = {table}.{foreignKey}`. Tables and keys must be valid identifiers.
+Pass a `Relation` for each relation method of the model to `->relations()`. Cubes reads the keys from the relation itself, so the database does not need declared foreign keys:
 
 ```php
-use Julitom3\Cubes\Datasets\Collections\RelationCollection;
-use Julitom3\Cubes\Datasets\DTOs\RelationDefinitionDto;
-use Julitom3\Cubes\Datasets\Enums\JoinType;
-
-public function relations(): RelationCollection
-{
-    return new RelationCollection([
-        new RelationDefinitionDto('stores', 'store_id'),                             // left join stores on sales.store_id = stores.id
-        new RelationDefinitionDto('products', 'product_id', 'id', JoinType::Inner),  // inner join products on sales.product_id = products.id
-    ]);
-}
+->relations(
+    new Relation('store'),                    // left join stores on sales.store_id = stores.id
+    new Relation('product', JoinType::Inner), // inner join products on sales.product_id = products.id
+)
 ```
 
-- Declare each relation once, on either side: Cubes walks every relation in both directions, so `regions` reaches `sales` through `stores` without declaring the inverse.
-- The related table must belong to a registered dataset; relations to other tables are ignored.
+- `BelongsTo`, `HasOne`, and `HasMany` relations are supported. Joins are left joins unless you give another `JoinType`.
+- Declare each relation once, on either model: Cubes walks every relation in both directions, so `regions` reaches `sales` through `stores` without declaring the inverse.
+- The related model must be `Cubable` too; relations to other models are ignored.
 - When a report uses several datasets, Cubes follows the shortest path of relations from the base dataset and turns each step into a `JoinDefinitionDto`.
 
 <a id="en-generating"></a>
 
-### Generating Datasets
+### Registering Models
 
-Generate a dataset from the database schema. Columns become fields and single-column foreign keys become relations:
+In `config/cubes.php` you choose how Cubes finds your models:
 
-```bash
-php artisan cubes:make-dataset sales
-php artisan cubes:make-dataset sales --empty   # without fields
-php artisan cubes:make-dataset sales --force   # overwrite
+```php
+'auto_discover' => true,                  // find the Cubable models in discover_paths
+'discover_paths' => [app_path('Models')],
+'models' => [],                           // with auto_discover false, only these are registered
 ```
 
-Or list tables in `cubes.generator.tables` and generate them all. Existing datasets are skipped unless you pass `--force`:
-
-```bash
-php artisan cubes:sync
-```
-
-Every generated field is a dimension; change the ones you want to aggregate as values to `FieldDefinitionDto::metric()`.
+- With `auto_discover` set to `true`, Cubes reads the PHP files in `discover_paths`, subdirectories included, and registers every model that uses `Cubable`.
+- With `auto_discover` set to `false`, only the models listed in `models` are registered.
+- Models are discovered the first time a report needs them, not on every request.
+- You can also register a model at runtime with `Cubes::register(Sale::class)`.
+- `php artisan cubes:list` shows the registered models with their dataset, table, number of dimensions and metrics, and relations. A model that is defined wrong fails there.
 
 <a id="en-usage"></a>
 
 ## Usage
 
-The user drags fields from a palette onto rows, columns, and values. Each dropped field is an array with the `key` of the field, and values may add an `aggregation` and a display `label`. The `ReportEngine` resolves every key against the registered datasets, finds the shortest path between them, and joins each table once:
+The user drags fields from a palette onto rows, columns, and values. Each dropped field is sent as just its `key` in dot notation, `dataset.field`, as `Cubes::catalog()` exposes it. A value may name its aggregation as `sum(sales.amount)`; without one it uses the first aggregation of the `Metric`. To show other text in the header, use the label as the array key. The `ReportEngine` resolves every key against the registered datasets, finds the shortest path between them, and joins each table once:
 
 ```php
 use Julitom3\Cubes\Facades\Cubes;
 
 $engine = Cubes::engine()
-    ->rows([['key' => 'regions.name']])
-    ->columns([['key' => 'sales.year']])
+    ->rows(['regions.name'])
+    ->columns(['sales.year'])
     ->values([
-        ['key' => 'sales.amount', 'aggregation' => 'sum', 'label' => 'Total sales'],
-        ['key' => 'sales.id', 'aggregation' => 'count'],
+        'Total sales' => 'sum(sales.amount)',
+        'count(sales.id)',
     ]);
 
 $engine->get();           // Collection of ['regions.name' => 'North', 'sales.year' => 2024, 'sum(sales.amount)' => 130, ...]
@@ -428,7 +413,7 @@ $engine->build();         // The compiled query builder
 `get()` and `matrixRender()` run the query every time you call them; if you need both, that is two queries. Every engine holds a single report, so call `Cubes::engine()` for each one. The base table is the dataset of the first value. Use `from()` to choose it yourself:
 
 ```php
-Cubes::engine()->from('regions')->rows([['key' => 'regions.name']])->values([['key' => 'sales.id', 'aggregation' => 'count']]);
+Cubes::engine()->from('regions')->rows(['regions.name'])->values(['count(sales.id)']);
 ```
 
 <a id="en-building"></a>
@@ -452,7 +437,7 @@ QueryDefinition                                                    MatrixDefinit
                                                                      ─► MatrixRenderDto
 ```
 
-1. **Fields.** `FieldsResolver` turns the arrays into `DimensionDefinitionDto` and `ValueDefinitionDto`, rejecting keys and aggregations that no dataset exposes. `ReportDefinition` collects them and `$engine->reportDefinition()` returns the `ReportDefinitionDto`.
+1. **Fields.** `FieldsResolver` turns the keys into `DimensionDefinitionDto` and `ValueDefinitionDto`, rejecting keys and aggregations that no dataset exposes. `ReportDefinition` collects them and `$engine->reportDefinition()` returns the `ReportDefinitionDto`.
 2. **Graph.** `DatasetGraphDefinition` builds one node (`DatasetNodeDto`) per table and one edge (`DatasetEdgeDto`) per relation in each direction. On an edge, `localKey` always belongs to the `from` table and `foreignKey` to the `to` table.
 3. **Root.** `DatasetTraversalResolver` chooses the base table: the one given to `from()`, else the one of the first value, and without values the selected dataset with the most relations. The other selected tables are the destinations (`DatasetRootDto`).
 4. **Paths.** `DatasetPathDefinition` finds the shortest path to each destination with a BFS (`DatasetPathDto`), and `JoinDefinitionFactory` turns each pair of the path into a `JoinDefinitionDto`, joining each table once and never the base table again.
@@ -474,7 +459,14 @@ To change the generated SQL, change the DTO of the clause, its factory, and its 
 
 ### Building a Frontend
 
-Send the palette of every dataset to your frontend. Each field has a `key`, its `dataset`, `label`, `type` (`dimension` or `metric`), `format`, and allowed `aggregations`; table and column names are never sent:
+Send the palette of every dataset to your frontend. Each field has its `key`, its `dataset`, `label`, `type` (`dimension` or `metric`), `format`, `pivotable` and, on metrics, the value keys it can ask for (`values`), the default aggregation first:
+
+```json
+{ "key": "sales.amount", "dataset": "sales", "label": "Amount", "type": "metric", "format": "currency", "pivotable": false,
+  "values": ["sum(sales.amount)", "avg(sales.amount)", "min(sales.amount)", "max(sales.amount)"] }
+```
+
+The frontend only sends those keys back: `rows` and `columns` are lists of dimension keys, and `values` is a list of metric keys or value keys, with the label as the array key when it wants another header:
 
 ```php
 Route::get('/reports/catalog', fn () => Cubes::catalog());
@@ -496,18 +488,20 @@ Route::post('/reports/preview', function (Request $request) {
 });
 ```
 
-The frontend can send the dropped palette items back as they are; only `key`, `aggregation`, and `label` are read. `$engine->reportDefinition()->toArray()` returns the same shape:
+`$engine->reportDefinition()->toArray()` returns the same shape it receives:
 
 ```json
 {
     "from": null,
-    "rows": [{ "key": "regions.name" }],
-    "columns": [{ "key": "sales.year" }],
-    "values": [{ "key": "sales.amount", "aggregation": "sum", "label": "Total sales" }]
+    "rows": ["regions.name"],
+    "columns": ["sales.year"],
+    "values": { "Total sales": "sum(sales.amount)", "0": "count(sales.id)" }
 }
 ```
 
-Keys, aggregations, and datasets are validated against the registered datasets, and the SQL is built only from the dataset definitions, so a report can only use what your datasets expose. Labels are displayed, never compiled. To avoid exposing table names, override `category()` in a dataset to give it a logical name.
+With labels, `values` travels as a JSON object. Labels must be unique and not numeric: PHP turns a key such as `"2024"` into an index and the value loses its label. JavaScript also puts the numeric keys of an object first, so if the order of the value columns matters, label every value or none.
+
+Keys, aggregations, and datasets are validated against the registered datasets, and the SQL is built only from the dataset definitions, so a report can only use what your datasets expose. Labels are displayed, never compiled. The key uses the category of the dataset, which defaults to the table; to avoid exposing the table name, give it a logical name with `->category('sales')` in the `cubeSchema()` of the model.
 
 <a id="en-credits"></a>
 

@@ -13,9 +13,9 @@ use Julitom3\Cubes\ReportEngine\Definitions\DTOs\SelectDefinitionDto;
 
 it('describes every clause of the query before compiling it', function () {
     $query = Cubes::engine()
-        ->rows([['key' => 'regions.name']])
-        ->columns([['key' => 'sales.short_year']])
-        ->values([['key' => 'sales.amount', 'aggregation' => 'avg', 'label' => 'Average']])
+        ->rows(['regions.name'])
+        ->columns(['sales.short_year'])
+        ->values(['Average' => 'avg(sales.amount)'])
         ->queryDefinition();
 
     expect($query->from)->toEqual(new FromDefinitionDto('sales'))
@@ -42,8 +42,8 @@ it('describes every clause of the query before compiling it', function () {
 
 it('is the only source of the select aliases, even for a field selected twice', function () {
     $engine = Cubes::engine()->values([
-        ['key' => 'sales.amount', 'aggregation' => 'sum'],
-        ['key' => 'sales.amount', 'aggregation' => 'max'],
+        'sum(sales.amount)',
+        'max(sales.amount)',
     ]);
 
     $query = $engine->queryDefinition();
@@ -56,8 +56,8 @@ it('is the only source of the select aliases, even for a field selected twice', 
 
 it('compiles each clause of the query definition', function () {
     $sql = Cubes::engine()
-        ->rows([['key' => 'regions.name']])
-        ->values([['key' => 'sales.amount', 'aggregation' => 'avg', 'label' => 'Average']])
+        ->rows(['regions.name'])
+        ->values(['Average' => 'avg(sales.amount)'])
         ->build()
         ->toSql();
 
@@ -71,7 +71,7 @@ it('compiles each clause of the query definition', function () {
 
 it('never compiles the custom label', function () {
     $sql = Cubes::engine()
-        ->values([['key' => 'sales.amount', 'label' => "Total'); drop table sales; --"]])
+        ->values(["Total'); drop table sales; --" => 'sales.amount'])
         ->build()
         ->toSql();
 
