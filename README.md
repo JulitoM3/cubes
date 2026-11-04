@@ -36,12 +36,12 @@ Instala el package con Composer:
 composer require julitom3/cubes
 ```
 
-Después ejecuta el instalador, que publica el archivo de configuración y las traducciones, y pregunta si deseas instalar el [almacén de reportes](#es-guardar):
+Después ejecuta el instalador, que publica el archivo de configuración y las traducciones, y pregunta si deseas habilitar el [guardado de reportes](#es-guardar):
 
 ```bash
 php artisan cubes:install
 php artisan cubes:install --force   # sobrescribe los archivos que ya publicaste
-php artisan cubes:install --store   # instala el almacén de reportes sin preguntar
+php artisan cubes:install --store   # habilita el guardado de reportes sin preguntar
 ```
 
 También puedes publicar cada recurso por separado:
@@ -258,7 +258,7 @@ Las keys, agregaciones y datasets se validan contra los datasets registrados, y 
 
 ### Guardar reportes
 
-El almacén de reportes guarda la definición de cada reporte en la tabla `cubes_reports`. Un reporte puede tener un dueño o ser global, visible para todos los usuarios. Instálalo respondiendo que sí a la pregunta de `cubes:install`, o con `php artisan cubes:install --store`: publica la migración y ejecuta `php artisan migrate`.
+Los reportes se guardan en la tabla `cubes_reports`, con la definición de cada uno. Un reporte puede tener un dueño o ser global, visible para todos los usuarios. Habilítalo respondiendo que sí a la pregunta de `cubes:install`, o con `php artisan cubes:install --store`: publica la migración y ejecuta `php artisan migrate`.
 
 La tabla tiene `id`, `user_id` (llave foránea al dueño; `null` en los reportes globales, y al borrar un usuario se borran sus reportes), `name`, `description`, `definition` (json), `definition_hash` (la huella de la definición) y timestamps. Su nombre y los modelos se configuran en `config/cubes.php`:
 

@@ -31,7 +31,7 @@ return [
         'no_models' => 'No Cubable models were found.',
         'installed' => 'Cubes installed successfully.',
         'store_question' => 'Do you want to install the reports store? It publishes and runs the migration of the saved reports table.',
-        'store_installed' => 'The reports store is ready; save reports with the Report model.',
+        'store_installed' => 'The reports store is ready; save reports with storeAs() on the engine.',
         'next_steps' => 'Add the Cubable trait to your models and define their dimensions, metrics, and relations in cubeSchema().',
     ],
 ];

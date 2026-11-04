@@ -101,7 +101,7 @@ it('translates its output', function () {
     app()->setLocale('es');
 
     $this->artisan('cubes:install')
-        ->expectsConfirmation('¿Deseas instalar el almacén de reportes? Publica y ejecuta la migración de la tabla de reportes guardados.', 'no')
+        ->expectsConfirmation('¿Deseas habilitar el guardado de reportes? Se publicará y ejecutará la migración de la tabla de reportes.', 'no')
         ->expectsOutputToContain('Cubes se instaló correctamente.')
         ->assertSuccessful();
 });
