@@ -24,7 +24,7 @@
 
 Un motor de reportes tipo tabla dinámica para Laravel. Describe tus tablas como datasets, elige filas, columnas y valores, y Cubes resuelve los joins, construye la consulta y devuelve una matriz que cualquier frontend (Blade, Livewire, Vue, React, Angular) puede renderizar.
 
-**Contenido:** [Instalación](#es-instalacion) · [Modelos reportables](#es-datasets) · [Relaciones](#es-relaciones) · [Registrar los modelos](#es-generar) · [Uso](#es-uso) · [Cómo se construye un reporte](#es-construccion) · [Construir un frontend](#es-frontend) · [Guardar reportes](#es-guardar) · [Créditos y licencia](#es-creditos)
+**Contenido:** [Instalación](#es-instalacion) · [Modelos reportables](#es-datasets) · [Relaciones](#es-relaciones) · [Registrar los modelos](#es-generar) · [Uso](#es-uso) · [Construir un frontend](#es-frontend) · [Guardar reportes](#es-guardar) · [Créditos y licencia](#es-creditos)
 
 <a id="es-instalacion"></a>
 
@@ -167,36 +167,6 @@ $engine->toSql();       // El SQL del reporte, legible y con los valores en su l
 Cubes::engine()->from('regions')->rows(['regions.name'])->values(['count(sales.id)']);
 ```
 
-<a id="es-construccion"></a>
-
-### Cómo se construye un reporte
-
-`ReportEngine` solo orquesta; cada paso tiene su propia clase y produce un DTO, así que puedes inspeccionarlo o probarlo antes de ejecutar cualquier SQL. Hay dos caminos que comparten el `ReportDefinitionDto`:
-
-```text
-rows() / columns() / values()
-  └─ FieldsResolver ─► ReportDefinition ─► ReportDefinitionDto
-                                              │
-       ┌──────────────────────────────────────┴───────────────────────────┐
-       ▼ consulta                                                         ▼ matriz
-QueryDefinition                                                    MatrixDefinition ─► MatrixDefinitionDto
-  ├─ DatasetGraphDefinition   ─► DatasetGraphDefinitionDto           MatrixTreeFactory ─► MatrixLayoutDto
-  ├─ DatasetTraversalResolver ─► DatasetRootDto                        (MatrixWalker: árbol de filas y de columnas)
-  ├─ DatasetPathDefinition    ─► DatasetPathDto (BFS)                MatrixRenderFactory
-  ├─ From/Join/Select/Value/GroupBy/OrderBy DefinitionFactory          ├─ HeaderWalker ─► RowHeaderWalker + ColumnHeaderWalker
-  └─► QueryDefinitionDto ─► SqlCompiler ─► Builder                     └─ BodyWalker
-                                                                     ─► MatrixRenderDto
-```
-
-1. **Campos.** `FieldsResolver` convierte las keys en `DimensionDefinitionDto` y `ValueDefinitionDto`, y rechaza las keys y agregaciones que ningún dataset expone. `ReportDefinition` los acumula en el `ReportDefinitionDto` que devuelve `$engine->reportDefinition()`.
-2. **Grafo.** `DatasetGraphDefinition` arma un nodo (`DatasetNodeDto`) por tabla y una arista (`DatasetEdgeDto`) por relación en cada sentido. En una arista, `localKey` siempre pertenece a la tabla `from` y `foreignKey` a la tabla `to`.
-3. **Raíz.** `DatasetTraversalResolver` elige la tabla base: la de `from()`, si no la del primer valor y, si no hay valores, el dataset seleccionado con más relaciones. Las demás tablas seleccionadas son los destinos (`DatasetRootDto`).
-4. **Caminos.** `DatasetPathDefinition` busca el camino más corto a cada destino con BFS (`DatasetPathDto`), y `JoinDefinitionFactory` convierte cada par del camino en un `JoinDefinitionDto`, uniendo cada tabla una sola vez y nunca de nuevo la tabla base.
-5. **Consulta.** `QueryDefinition` produce el `QueryDefinitionDto`, el contrato interno de la consulta, con un DTO por cláusula: `FromDefinitionDto`, `SelectDefinitionDto`, `JoinDefinitionDto`, `GroupByDefinitionDto` y `OrderByDefinitionDto`. `SqlCompiler` lo compila con un compilador por cláusula: `FromCompiler`, `JoinCompiler`, `SelectCompiler`, `GroupByCompiler` y `OrderByCompiler`.
-6. **Matriz.** `MatrixTreeFactory` arma un árbol de filas y uno de columnas (`MatrixNodeDto`) a partir de los registros. `HeaderWalker` combina los encabezados de `RowHeaderWalker` y `ColumnHeaderWalker`, y `BodyWalker` produce una fila por hoja del árbol de filas, con una celda por hoja de columnas y valor, en el mismo orden que los encabezados.
-
-Para cambiar el SQL que se genera, modifica el DTO de la cláusula, su factory y su compilador; no agregues SQL al query builder fuera de los compiladores.
-
 `$engine->cubeIt()` devuelve un `MatrixRenderDto`, que se serializa a arreglos simples (`toArray()` o JSON) para que cualquier frontend lo dibuje:
 
 ```json
@@ -307,7 +277,7 @@ Cubes es software de código abierto bajo la [licencia MIT](LICENSE.md).
 
 A pivot-table report engine for Laravel. Describe your tables as datasets, pick rows, columns, and values, and Cubes resolves the joins, builds the query, and returns a matrix that any frontend (Blade, Livewire, Vue, React, Angular) can render.
 
-**Contents:** [Installation](#en-installation) · [Reportable models](#en-datasets) · [Relations](#en-relations) · [Registering models](#en-generating) · [Usage](#en-usage) · [How a report is built](#en-building) · [Building a frontend](#en-frontend) · [Saving reports](#en-saving) · [Credits and license](#en-credits)
+**Contents:** [Installation](#en-installation) · [Reportable models](#en-datasets) · [Relations](#en-relations) · [Registering models](#en-generating) · [Usage](#en-usage) · [Building a frontend](#en-frontend) · [Saving reports](#en-saving) · [Credits and license](#en-credits)
 
 <a id="en-installation"></a>
 
@@ -449,36 +419,6 @@ $engine->toSql();       // The SQL of the report, readable and with its bindings
 ```php
 Cubes::engine()->from('regions')->rows(['regions.name'])->values(['count(sales.id)']);
 ```
-
-<a id="en-building"></a>
-
-### How a Report Is Built
-
-`ReportEngine` only orchestrates; every step has its own class and produces a DTO, so you can inspect or test it before any SQL runs. There are two paths that share the `ReportDefinitionDto`:
-
-```text
-rows() / columns() / values()
-  └─ FieldsResolver ─► ReportDefinition ─► ReportDefinitionDto
-                                              │
-       ┌──────────────────────────────────────┴───────────────────────────┐
-       ▼ query                                                            ▼ matrix
-QueryDefinition                                                    MatrixDefinition ─► MatrixDefinitionDto
-  ├─ DatasetGraphDefinition   ─► DatasetGraphDefinitionDto           MatrixTreeFactory ─► MatrixLayoutDto
-  ├─ DatasetTraversalResolver ─► DatasetRootDto                        (MatrixWalker: row and column trees)
-  ├─ DatasetPathDefinition    ─► DatasetPathDto (BFS)                MatrixRenderFactory
-  ├─ From/Join/Select/Value/GroupBy/OrderBy DefinitionFactory          ├─ HeaderWalker ─► RowHeaderWalker + ColumnHeaderWalker
-  └─► QueryDefinitionDto ─► SqlCompiler ─► Builder                     └─ BodyWalker
-                                                                     ─► MatrixRenderDto
-```
-
-1. **Fields.** `FieldsResolver` turns the keys into `DimensionDefinitionDto` and `ValueDefinitionDto`, rejecting keys and aggregations that no dataset exposes. `ReportDefinition` collects them in the `ReportDefinitionDto` that `$engine->reportDefinition()` returns.
-2. **Graph.** `DatasetGraphDefinition` builds one node (`DatasetNodeDto`) per table and one edge (`DatasetEdgeDto`) per relation in each direction. On an edge, `localKey` always belongs to the `from` table and `foreignKey` to the `to` table.
-3. **Root.** `DatasetTraversalResolver` chooses the base table: the one given to `from()`, else the one of the first value, and without values the selected dataset with the most relations. The other selected tables are the destinations (`DatasetRootDto`).
-4. **Paths.** `DatasetPathDefinition` finds the shortest path to each destination with a BFS (`DatasetPathDto`), and `JoinDefinitionFactory` turns each pair of the path into a `JoinDefinitionDto`, joining each table once and never the base table again.
-5. **Query.** `QueryDefinition` produces the `QueryDefinitionDto`, the internal contract of the query, with one DTO per clause: `FromDefinitionDto`, `SelectDefinitionDto`, `JoinDefinitionDto`, `GroupByDefinitionDto`, and `OrderByDefinitionDto`. `SqlCompiler` compiles it with one compiler per clause: `FromCompiler`, `JoinCompiler`, `SelectCompiler`, `GroupByCompiler`, and `OrderByCompiler`.
-6. **Matrix.** `MatrixTreeFactory` builds a row tree and a column tree (`MatrixNodeDto`) from the records. `HeaderWalker` combines the headers of `RowHeaderWalker` and `ColumnHeaderWalker`, and `BodyWalker` produces one row per row leaf, with one cell per column leaf and value, in header order.
-
-To change the generated SQL, change the DTO of the clause, its factory, and its compiler; do not add SQL to the query builder outside the compilers.
 
 `$engine->cubeIt()` returns a `MatrixRenderDto`, which serializes to plain arrays (`toArray()` or JSON) so any frontend can draw it:
 
