@@ -17,6 +17,7 @@ return [
         'invalid_aggregation' => 'The aggregation [:aggregation] is not allowed for the field [:field].',
         'no_path' => 'There are no relations that connect the dataset [:from] with [:to].',
         'empty_report' => 'The report needs at least one row, column, or value.',
+        'duplicate_report' => 'A report with the same definition is already stored as [:name].',
         'invalid_report_model' => 'The report model [:model] must extend Julitom3\Cubes\ReportEngine\Models\Report; set it in cubes.database.model.',
         'invalid_user_model' => 'The user model [:model] of the reports store must be an Eloquent model; set it in cubes.database.user_model.',
     ],

@@ -70,7 +70,7 @@ it('installs the reports store when asked to', function () {
     expect(publishedStoreMigrations())->toHaveCount(1)
         ->and(Schema::hasTable('cubes_reports'))->toBeTrue()
         ->and(Schema::getColumnListing('cubes_reports'))
-        ->toEqualCanonicalizing(['id', 'user_id', 'name', 'description', 'definition', 'created_at', 'updated_at']);
+        ->toEqualCanonicalizing(['id', 'user_id', 'name', 'description', 'definition', 'definition_hash', 'created_at', 'updated_at']);
 });
 
 it('installs the reports store without asking and never duplicates its migration', function () {

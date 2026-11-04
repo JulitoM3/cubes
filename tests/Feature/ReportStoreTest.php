@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\User;
 use Illuminate\Support\Facades\Schema;
 use Julitom3\Cubes\Exceptions\CubesException;
@@ -40,30 +42,72 @@ it('stores the report definition as a global report and runs it again', function
             'columns' => [],
             'values' => ['Total' => 'sum(sales.amount)'],
         ])
-        ->and($report?->engine()->flatResult()->all())->toEqual(salesByRegion()->flatResult()->all());
+        ->and(Cubes::engine()->report($report->id)->flatResult()->all())->toEqual(salesByRegion()->flatResult()->all());
 });
 
 it('gives a stored report to its owner', function () {
-    $report = salesByRegion()->storeAs('Mine')->withOwner($this->owner);
+    $report = salesByRegion()->withOwner($this->owner)->storeAs('Mine');
 
     expect($report->isGlobal())->toBeFalse()
         ->and($report->fresh()?->user?->is($this->owner))->toBeTrue();
 });
 
-it('only reaches the reports of their user and the global ones', function () {
-    salesByRegion()->storeAs('Mine')->withOwner($this->owner);
-    salesByRegion()->storeAs('Theirs')->withOwner($this->other);
+it('lists the global reports, plus the reports of the owner when one is given', function () {
+    salesByRegion()->withOwner($this->owner)->storeAs('Mine');
+    salesByRegion()->withOwner($this->other)->storeAs('Theirs');
     salesByRegion()->storeAs('Everyone');
 
-    expect(Report::visibleTo($this->owner)->orderBy('id')->pluck('name')->all())->toBe(['Mine', 'Everyone'])
-        ->and(Report::visibleTo($this->other)->orderBy('id')->pluck('name')->all())->toBe(['Theirs', 'Everyone'])
-        ->and(Report::ownedBy($this->owner)->pluck('name')->all())->toBe(['Mine'])
-        ->and(Report::global()->pluck('name')->all())->toBe(['Everyone']);
+    expect(Cubes::engine()->reports()->pluck('name')->all())->toBe(['Everyone'])
+        ->and(Cubes::engine()->reports(owner: $this->owner)->orderBy('id')->pluck('name')->all())->toBe(['Mine', 'Everyone'])
+        ->and(Cubes::engine()->reports(owner: $this->other)->orderBy('id')->pluck('name')->all())->toBe(['Theirs', 'Everyone'])
+        ->and(Report::ownedBy($this->owner)->pluck('name')->all())->toBe(['Mine']);
 });
+
+it('loads a stored report the owner can reach', function () {
+    $mine = salesByRegion()->withOwner($this->owner)->storeAs('Mine');
+    $global = salesByRegion()->storeAs('Everyone');
+
+    expect(Cubes::engine()->report($mine->id, owner: $this->owner)->reportDefinition()->toArray())->toBe($mine->definition)
+        ->and(Cubes::engine()->report($global->id, owner: $this->other)->cubeIt()->toArray())->toEqual(salesByRegion()->cubeIt()->toArray());
+});
+
+it('does not load the reports of another user', function (bool $withOwner) {
+    $mine = salesByRegion()->withOwner($this->owner)->storeAs('Mine');
+
+    Cubes::engine()->report($mine->id, owner: $withOwner ? $this->other : null);
+})->with(['another owner' => [true], 'no owner' => [false]])->throws(ModelNotFoundException::class);
+
+it('rejects storing the same definition twice for the same owner', function (Closure $store) {
+    $store();
+    $store();
+})->with([
+    'global' => [fn () => salesByRegion()->storeAs('Sales')],
+    'owned' => [fn () => salesByRegion()->withOwner(test()->owner)->storeAs('Sales')],
+])->throws(CubesException::class, 'A report with the same definition is already stored as [Sales].');
+
+it('stores the same definition for different owners and with other labels', function () {
+    salesByRegion()->storeAs('Everyone');
+    salesByRegion()->withOwner($this->owner)->storeAs('Mine');
+    salesByRegion()->withOwner($this->other)->storeAs('Theirs');
+    Cubes::engine()->rows(['regions.name'])->values(['Sum' => 'sum(sales.amount)'])->storeAs('Other label');
+
+    expect(Report::count())->toBe(4);
+});
+
+it('keeps the unique index as a last guard for owned reports', function () {
+    $report = salesByRegion()->withOwner($this->owner)->storeAs('Mine');
+
+    Report::query()->insert([
+        'user_id' => $this->owner->getKey(),
+        'name' => 'Copy',
+        'definition' => json_encode($report->definition),
+        'definition_hash' => $report->definition_hash,
+    ]);
+})->throws(UniqueConstraintViolationException::class);
 
 it('deletes the reports of a deleted user and keeps the global ones', function () {
     Schema::enableForeignKeyConstraints();
-    salesByRegion()->storeAs('Mine')->withOwner($this->owner);
+    salesByRegion()->withOwner($this->owner)->storeAs('Mine');
     salesByRegion()->storeAs('Everyone');
 
     $this->owner->delete();

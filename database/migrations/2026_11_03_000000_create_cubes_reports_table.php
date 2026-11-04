@@ -19,7 +19,11 @@ return new class extends Migration
             $table->string('name');
             $table->text('description')->nullable();
             $table->json('definition');
+            $table->char('definition_hash', 64);
             $table->timestamps();
+
+            // Global reports have no user_id, and a unique index allows repeated nulls, so the engine checks those.
+            $table->unique(['user_id', 'definition_hash']);
         });
     }
 

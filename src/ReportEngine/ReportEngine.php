@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Julitom3\Cubes\ReportEngine;
 
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
+use Julitom3\Cubes\Exceptions\CubesException;
 use Julitom3\Cubes\ReportEngine\Definitions\DTOs\Matrix\MatrixRenderDto;
 use Julitom3\Cubes\ReportEngine\Definitions\DTOs\QueryDefinitionDto;
 use Julitom3\Cubes\ReportEngine\Definitions\DTOs\ReportDefinitionDto;
@@ -23,17 +27,19 @@ use Julitom3\Cubes\ReportEngine\SqlCompiler\SqlCompiler;
  *
  * Every engine holds the state of a single report; resolve a new one for each report.
  */
-final readonly class ReportEngine
+final class ReportEngine
 {
+    private ?Model $owner = null;
+
     public function __construct(
-        private DatasetRegistry $registry,
-        private FieldsResolver $fieldsResolver,
-        private ReportDefinition $reportDefinition,
-        private QueryDefinition $queryDefinition,
-        private SqlCompiler $sqlCompiler,
-        private MatrixDefinition $matrixDefinition,
-        private MatrixTreeFactory $matrixTreeFactory,
-        private MatrixRenderFactory $matrixRenderFactory,
+        private readonly DatasetRegistry $registry,
+        private readonly FieldsResolver $fieldsResolver,
+        private readonly ReportDefinition $reportDefinition,
+        private readonly QueryDefinition $queryDefinition,
+        private readonly SqlCompiler $sqlCompiler,
+        private readonly MatrixDefinition $matrixDefinition,
+        private readonly MatrixTreeFactory $matrixTreeFactory,
+        private readonly MatrixRenderFactory $matrixRenderFactory,
     ) {}
 
     /**
@@ -143,18 +149,86 @@ final readonly class ReportEngine
     }
 
     /**
-     * Save the report as a global report with the model of cubes.database.model; chain
-     * withOwner() on the result to give it to a user instead.
+     * Store the next report for the given user instead of as a global report.
+     */
+    public function withOwner(Model $owner): self
+    {
+        $this->owner = $owner;
+
+        return $this;
+    }
+
+    /**
+     * Save the report with the model of cubes.database.model: for the owner set with withOwner(),
+     * or as a global report. The same owner cannot store the same definition twice.
      */
     public function storeAs(string $name, ?string $description = null): Report
     {
         $model = Report::modelClass();
-
-        return $model::create([
+        $report = new $model([
             'name' => $name,
             'description' => $description,
             'definition' => $this->reportDefinition()->toArray(),
         ]);
+
+        if ($this->owner !== null) {
+            $report->user()->associate($this->owner);
+        }
+
+        $this->ensureIsNotStored($report);
+
+        try {
+            $report->save();
+        } catch (UniqueConstraintViolationException) {
+            // Another request stored the same report between the check and the insert.
+            $this->ensureIsNotStored($report);
+
+            throw CubesException::duplicateReport($name);
+        }
+
+        return $report;
+    }
+
+    /**
+     * The stored reports: the global ones, plus the reports of the owner when one is given.
+     *
+     * @return EloquentBuilder<Report>
+     */
+    public function reports(?Model $owner = null): EloquentBuilder
+    {
+        $query = Report::modelClass()::query();
+
+        return $owner === null ? $query->global() : $query->visibleTo($owner);
+    }
+
+    /**
+     * Load a stored report into this engine, ready to run. It must be global or belong to the
+     * owner, or a ModelNotFoundException is thrown.
+     */
+    public function report(int|string $id, ?Model $owner = null): self
+    {
+        $definition = $this->reports($owner)->findOrFail($id)->definition;
+
+        return $this
+            ->from($definition['from'] ?? null)
+            ->rows($definition['rows'] ?? [])
+            ->columns($definition['columns'] ?? [])
+            ->values($definition['values'] ?? []);
+    }
+
+    /**
+     * Reject a report whose owner already stored the same definition.
+     */
+    private function ensureIsNotStored(Report $report): void
+    {
+        $query = $report->newQuery()->where('definition_hash', Report::hashOf($report->definition));
+        $stored = $report->user_id === null
+            ? $query->global()->first()
+            : $query->where($report->qualifyColumn('user_id'), $report->user_id)->first();
+
+        if ($stored !== null) {
+            throw CubesException::duplicateReport($stored->name);
+        }
     }
 
     /**

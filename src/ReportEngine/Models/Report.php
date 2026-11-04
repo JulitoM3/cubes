@@ -8,25 +8,32 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Julitom3\Cubes\Exceptions\CubesException;
-use Julitom3\Cubes\Facades\Cubes;
-use Julitom3\Cubes\ReportEngine\ReportEngine;
 
 /**
  * A saved report, holding the definition the engine receives.
  *
- * A report without a user is global. Save one with ReportEngine::storeAs(), give it to a
- * user with withOwner(), and query through visibleTo() or ownedBy() so every user only
- * reaches their own reports and the global ones.
+ * A report without a user is global. Applications reach reports through the engine:
+ * ReportEngine::withOwner() and storeAs() save one, and ReportEngine::reports() and
+ * report() find and load them. The definition_hash column keeps the fingerprint of the
+ * definition, so an owner cannot store the same definition twice.
  *
  * @property int $id
  * @property int|string|null $user_id
  * @property string $name
  * @property string|null $description
  * @property array{from?: string|null, rows?: list<string>, columns?: list<string>, values?: array<array-key, string>} $definition
+ * @property string $definition_hash
  */
 class Report extends Model
 {
     protected $fillable = ['user_id', 'name', 'description', 'definition'];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Report $report): void {
+            $report->definition_hash = static::hashOf($report->definition);
+        });
+    }
 
     public function getTable(): string
     {
@@ -76,13 +83,13 @@ class Report extends Model
     }
 
     /**
-     * Give the report to the given user, so it stops being global.
+     * The fingerprint that tells two stored definitions apart; labels and the order of fields count.
+     *
+     * @param  array<string, mixed>  $definition
      */
-    public function withOwner(Model $user): static
+    public static function hashOf(array $definition): string
     {
-        $this->user()->associate($user)->save();
-
-        return $this;
+        return hash('sha256', (string) json_encode($definition));
     }
 
     public function isGlobal(): bool
@@ -120,20 +127,6 @@ class Report extends Model
         $query->where(fn (Builder $query) => $query
             ->where($this->qualifyColumn('user_id'), $user->getKey())
             ->orWhereNull($this->qualifyColumn('user_id')));
-    }
-
-    /**
-     * A new engine with the saved definition, ready to run.
-     */
-    public function engine(): ReportEngine
-    {
-        $definition = $this->definition;
-
-        return Cubes::engine()
-            ->from($definition['from'] ?? null)
-            ->rows($definition['rows'] ?? [])
-            ->columns($definition['columns'] ?? [])
-            ->values($definition['values'] ?? []);
     }
 
     /**
