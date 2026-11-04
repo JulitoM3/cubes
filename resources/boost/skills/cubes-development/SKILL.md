@@ -54,7 +54,6 @@ Cubes::engine()
 - Every selected field is just its dot-notation key, `dataset.field`, as `Cubes::catalog()` exposes it. A value key may name its aggregation as `sum(sales.amount)`; without one it uses the first aggregation of the metric. To show another header, use the label as the array key: `['Total sales' => 'sum(sales.amount)']`.
 - `flatResult()` returns flat rows, `cubeIt()` returns a `MatrixRenderDto` that serializes to `headers` and `body.rows`, and `toSql()` returns the readable SQL with its bindings, without running it.
 - `reportDefinition()->toArray()` returns the selection in the same shape the engine receives; save it to rebuild the report later. The query definition and the query builder are internal: do not call them or add SQL to the builder from application code.
-- `ReportEngine` only orchestrates: the graph (`DatasetGraphDefinition`), root (`DatasetTraversalResolver`), paths (`DatasetPathDefinition`), clause factories, `SqlCompiler`, and the matrix tree factory and walkers each own their step.
 - For drag-and-drop frontends, send `Cubes::catalog()` as the palette and pass only the keys of the dropped fields back to `rows()`, `columns()`, and `values()`; metrics list their value keys in `values`.
 
 ## Anti-patterns
