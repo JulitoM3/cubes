@@ -26,7 +26,7 @@ use Julitom3\Cubes\Traits\Cubable;
  */
 function joinsOf(ReportEngine $engine): array
 {
-    return $engine->queryDefinition()->joins;
+    return queryOf($engine)->joins;
 }
 
 it('walks every relation in both directions, swapping the keys of the reverse edge', function () {
@@ -113,13 +113,13 @@ it('orients the keys of relations walked in reverse', function () {
         new JoinDefinitionDto('stores', 'regions', 'id', 'region_id', JoinType::Left),
         new JoinDefinitionDto('sales', 'stores', 'id', 'store_id', JoinType::Left),
     ])
-        ->and($engine->build()->toSql())
+        ->and($engine->toSql())
         ->toContain('left join "stores" on "regions"."id" = "stores"."region_id"')
         ->toContain('left join "sales" on "stores"."id" = "sales"."store_id"');
 });
 
 it('never joins the base table again', function (ReportEngine $engine) {
-    $from = $engine->queryDefinition()->from->table;
+    $from = queryOf($engine)->from->table;
 
     expect(array_column(joinsOf($engine), 'table'))->not->toContain($from);
 })->with([

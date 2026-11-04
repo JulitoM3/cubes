@@ -24,7 +24,7 @@
 
 Un motor de reportes tipo tabla dinámica para Laravel. Describe tus tablas como datasets, elige filas, columnas y valores, y Cubes resuelve los joins, construye la consulta y devuelve una matriz que cualquier frontend (Blade, Livewire, Vue, React, Angular) puede renderizar.
 
-**Contenido:** [Instalación](#es-instalacion) · [Modelos reportables](#es-datasets) · [Relaciones](#es-relaciones) · [Registrar los modelos](#es-generar) · [Uso](#es-uso) · [Cómo se construye un reporte](#es-construccion) · [Construir un frontend](#es-frontend) · [Créditos y licencia](#es-creditos)
+**Contenido:** [Instalación](#es-instalacion) · [Modelos reportables](#es-datasets) · [Relaciones](#es-relaciones) · [Registrar los modelos](#es-generar) · [Uso](#es-uso) · [Cómo se construye un reporte](#es-construccion) · [Construir un frontend](#es-frontend) · [Guardar reportes](#es-guardar) · [Créditos y licencia](#es-creditos)
 
 <a id="es-instalacion"></a>
 
@@ -36,11 +36,12 @@ Instala el package con Composer:
 composer require julitom3/cubes
 ```
 
-Después ejecuta el instalador, que publica el archivo de configuración y las traducciones:
+Después ejecuta el instalador, que publica el archivo de configuración y las traducciones, y pregunta si deseas habilitar el [guardado de reportes](#es-guardar):
 
 ```bash
 php artisan cubes:install
 php artisan cubes:install --force   # sobrescribe los archivos que ya publicaste
+php artisan cubes:install --store   # habilita el guardado de reportes sin preguntar
 ```
 
 También puedes publicar cada recurso por separado:
@@ -48,6 +49,7 @@ También puedes publicar cada recurso por separado:
 ```bash
 php artisan vendor:publish --tag="cubes-config"
 php artisan vendor:publish --tag="cubes-lang"
+php artisan vendor:publish --tag="cubes-migrations"
 ```
 
 <a id="es-datasets"></a>
@@ -154,12 +156,12 @@ $engine = Cubes::engine()
         'count(sales.id)',
     ]);
 
-$engine->get();           // Colección de ['regions.name' => 'North', 'sales.year' => 2024, 'sum(sales.amount)' => 130, ...]
-$engine->matrixRender();  // Tabla dinámica con encabezados (colspan/rowspan) y celdas alineadas, serializable a JSON
-$engine->build();         // El query builder compilado
+$engine->flatResult();  // Colección de ['regions.name' => 'North', 'sales.year' => 2024, 'sum(sales.amount)' => 130, ...]
+$engine->cubeIt();      // Tabla dinámica con encabezados (colspan/rowspan) y celdas alineadas, serializable a JSON
+$engine->toSql();       // El SQL del reporte, legible y con los valores en su lugar; no lo ejecuta
 ```
 
-`get()` y `matrixRender()` ejecutan la consulta cada vez que los llamas; si necesitas ambos, ten en cuenta que serán dos consultas. Cada engine contiene un solo reporte, así que llama a `Cubes::engine()` para cada uno. La tabla base es el dataset del primer valor. Usa `from()` para elegirla tú:
+`flatResult()` y `cubeIt()` ejecutan la consulta cada vez que los llamas; si necesitas ambos, ten en cuenta que serán dos consultas. Cada engine contiene un solo reporte, así que llama a `Cubes::engine()` para cada uno. La tabla base es el dataset del primer valor. Usa `from()` para elegirla tú:
 
 ```php
 Cubes::engine()->from('regions')->rows(['regions.name'])->values(['count(sales.id)']);
@@ -186,16 +188,16 @@ QueryDefinition                                                    MatrixDefinit
                                                                      ─► MatrixRenderDto
 ```
 
-1. **Campos.** `FieldsResolver` convierte las keys en `DimensionDefinitionDto` y `ValueDefinitionDto`, y rechaza las keys y agregaciones que ningún dataset expone. `ReportDefinition` los acumula y `$engine->reportDefinition()` devuelve el `ReportDefinitionDto`.
+1. **Campos.** `FieldsResolver` convierte las keys en `DimensionDefinitionDto` y `ValueDefinitionDto`, y rechaza las keys y agregaciones que ningún dataset expone. `ReportDefinition` los acumula en el `ReportDefinitionDto` que devuelve `$engine->reportDefinition()`.
 2. **Grafo.** `DatasetGraphDefinition` arma un nodo (`DatasetNodeDto`) por tabla y una arista (`DatasetEdgeDto`) por relación en cada sentido. En una arista, `localKey` siempre pertenece a la tabla `from` y `foreignKey` a la tabla `to`.
 3. **Raíz.** `DatasetTraversalResolver` elige la tabla base: la de `from()`, si no la del primer valor y, si no hay valores, el dataset seleccionado con más relaciones. Las demás tablas seleccionadas son los destinos (`DatasetRootDto`).
 4. **Caminos.** `DatasetPathDefinition` busca el camino más corto a cada destino con BFS (`DatasetPathDto`), y `JoinDefinitionFactory` convierte cada par del camino en un `JoinDefinitionDto`, uniendo cada tabla una sola vez y nunca de nuevo la tabla base.
-5. **Consulta.** `$engine->queryDefinition()` devuelve el `QueryDefinitionDto`, el contrato de la consulta, con un DTO por cláusula: `FromDefinitionDto`, `SelectDefinitionDto`, `JoinDefinitionDto`, `GroupByDefinitionDto` y `OrderByDefinitionDto`. `SqlCompiler` lo compila con un compilador por cláusula: `FromCompiler`, `JoinCompiler`, `SelectCompiler`, `GroupByCompiler` y `OrderByCompiler`.
+5. **Consulta.** `QueryDefinition` produce el `QueryDefinitionDto`, el contrato interno de la consulta, con un DTO por cláusula: `FromDefinitionDto`, `SelectDefinitionDto`, `JoinDefinitionDto`, `GroupByDefinitionDto` y `OrderByDefinitionDto`. `SqlCompiler` lo compila con un compilador por cláusula: `FromCompiler`, `JoinCompiler`, `SelectCompiler`, `GroupByCompiler` y `OrderByCompiler`.
 6. **Matriz.** `MatrixTreeFactory` arma un árbol de filas y uno de columnas (`MatrixNodeDto`) a partir de los registros. `HeaderWalker` combina los encabezados de `RowHeaderWalker` y `ColumnHeaderWalker`, y `BodyWalker` produce una fila por hoja del árbol de filas, con una celda por hoja de columnas y valor, en el mismo orden que los encabezados.
 
 Para cambiar el SQL que se genera, modifica el DTO de la cláusula, su factory y su compilador; no agregues SQL al query builder fuera de los compiladores.
 
-`$engine->matrixRender()` devuelve un `MatrixRenderDto`, que se serializa a arreglos simples (`toArray()` o JSON) para que cualquier frontend lo dibuje:
+`$engine->cubeIt()` devuelve un `MatrixRenderDto`, que se serializa a arreglos simples (`toArray()` o JSON) para que cualquier frontend lo dibuje:
 
 ```json
 {
@@ -233,11 +235,11 @@ Route::post('/reports/preview', function (Request $request) {
         ->rows($report['rows'] ?? [])
         ->columns($report['columns'] ?? [])
         ->values($report['values'] ?? [])
-        ->matrixRender();
+        ->cubeIt();
 });
 ```
 
-`$engine->reportDefinition()->toArray()` devuelve la misma forma que recibe:
+`$engine->reportDefinition()->toArray()` devuelve la misma forma que recibe, así que puedes guardarla para volver a armar el reporte después con `from()`, `rows()`, `columns()` y `values()`:
 
 ```json
 {
@@ -251,6 +253,36 @@ Route::post('/reports/preview', function (Request $request) {
 Cuando hay labels, `values` viaja como objeto JSON. Los labels deben ser únicos y no numéricos: PHP convierte una llave como `"2024"` en un índice y el valor pierde su label. Además, JavaScript coloca primero las llaves numéricas de un objeto, así que si el orden de las columnas de valor importa, ponle label a todos los valores o ninguno.
 
 Las keys, agregaciones y datasets se validan contra los datasets registrados, y el SQL se construye solo a partir de las definiciones de los datasets, así que un reporte solo puede usar lo que tus datasets exponen. Los labels se muestran, nunca se compilan. La key usa la categoría del dataset, que por defecto es la tabla; para no exponer el nombre de la tabla, dale un nombre lógico con `->category('ventas')` en el `cubeSchema()` del modelo.
+
+<a id="es-guardar"></a>
+
+### Guardar reportes
+
+Los reportes se guardan en la tabla `cubes_reports`, con la definición de cada uno. Un reporte puede tener un dueño o ser global, visible para todos los usuarios. Habilítalo respondiendo que sí a la pregunta de `cubes:install`, o con `php artisan cubes:install --store`: publica la migración y ejecuta `php artisan migrate`.
+
+La tabla tiene `id`, `user_id` (llave foránea al dueño; `null` en los reportes globales, y al borrar un usuario se borran sus reportes), `name`, `description`, `definition` (json), `definition_hash` (la huella de la definición) y timestamps. Su nombre y los modelos se configuran en `config/cubes.php`:
+
+```php
+'database' => [
+    'table' => 'cubes_reports',
+    'model' => Report::class,
+    'user_model' => null, // null usa el modelo del provider de auth por defecto
+],
+```
+
+`storeAs()` guarda el reporte del engine con el modelo de `cubes.database.model`: como global o, si antes llamas a `withOwner()`, para ese usuario. Busca y carga los reportes guardados con el mismo engine: `reports()` devuelve los globales, `reports(owner: $user)` los del usuario más los globales, y `report($id, owner: $user)` carga uno en el engine para ejecutarlo. Un reporte de otro usuario nunca se encuentra:
+
+```php
+$engine->storeAs('Ventas por región');                                 // global
+$engine->withOwner($request->user())->storeAs('Mis ventas', 'Solo las mías'); // con dueño
+
+Cubes::engine()->reports()->latest()->get();                           // solo los globales
+Cubes::engine()->reports(owner: $request->user())->latest()->paginate(); // los suyos y los globales
+
+Cubes::engine()->report($id, owner: $request->user())->cubeIt();       // 404 si no puede verlo
+```
+
+Un mismo dueño no puede guardar dos veces la misma definición: `storeAs()` lanza una `CubesException` con el nombre del reporte que ya existe. Los labels y el orden de los campos cuentan, y un usuario sí puede guardar su propia copia de un reporte global. Un índice único en `user_id` y `definition_hash` cubre los reportes con dueño aunque lleguen dos peticiones a la vez; los globales tienen `user_id` en `null`, que un índice único permite repetir, así que esos los revisa el engine.
 
 <a id="es-creditos"></a>
 
@@ -275,7 +307,7 @@ Cubes es software de código abierto bajo la [licencia MIT](LICENSE.md).
 
 A pivot-table report engine for Laravel. Describe your tables as datasets, pick rows, columns, and values, and Cubes resolves the joins, builds the query, and returns a matrix that any frontend (Blade, Livewire, Vue, React, Angular) can render.
 
-**Contents:** [Installation](#en-installation) · [Reportable models](#en-datasets) · [Relations](#en-relations) · [Registering models](#en-generating) · [Usage](#en-usage) · [How a report is built](#en-building) · [Building a frontend](#en-frontend) · [Credits and license](#en-credits)
+**Contents:** [Installation](#en-installation) · [Reportable models](#en-datasets) · [Relations](#en-relations) · [Registering models](#en-generating) · [Usage](#en-usage) · [How a report is built](#en-building) · [Building a frontend](#en-frontend) · [Saving reports](#en-saving) · [Credits and license](#en-credits)
 
 <a id="en-installation"></a>
 
@@ -287,11 +319,12 @@ You can install the package via Composer:
 composer require julitom3/cubes
 ```
 
-Then run the installer, which publishes the configuration file and the translations:
+Then run the installer, which publishes the configuration file and the translations, and asks whether to install the [reports store](#en-saving):
 
 ```bash
 php artisan cubes:install
 php artisan cubes:install --force   # overwrite files you already published
+php artisan cubes:install --store   # install the reports store without asking
 ```
 
 You can also publish each resource on its own:
@@ -299,6 +332,7 @@ You can also publish each resource on its own:
 ```bash
 php artisan vendor:publish --tag="cubes-config"
 php artisan vendor:publish --tag="cubes-lang"
+php artisan vendor:publish --tag="cubes-migrations"
 ```
 
 <a id="en-datasets"></a>
@@ -405,12 +439,12 @@ $engine = Cubes::engine()
         'count(sales.id)',
     ]);
 
-$engine->get();           // Collection of ['regions.name' => 'North', 'sales.year' => 2024, 'sum(sales.amount)' => 130, ...]
-$engine->matrixRender();  // Pivot table with headers (colspan/rowspan) and aligned cells, JSON serializable
-$engine->build();         // The compiled query builder
+$engine->flatResult();  // Collection of ['regions.name' => 'North', 'sales.year' => 2024, 'sum(sales.amount)' => 130, ...]
+$engine->cubeIt();      // Pivot table with headers (colspan/rowspan) and aligned cells, JSON serializable
+$engine->toSql();       // The SQL of the report, readable and with its bindings in place; it is not executed
 ```
 
-`get()` and `matrixRender()` run the query every time you call them; if you need both, that is two queries. Every engine holds a single report, so call `Cubes::engine()` for each one. The base table is the dataset of the first value. Use `from()` to choose it yourself:
+`flatResult()` and `cubeIt()` run the query every time you call them; if you need both, that is two queries. Every engine holds a single report, so call `Cubes::engine()` for each one. The base table is the dataset of the first value. Use `from()` to choose it yourself:
 
 ```php
 Cubes::engine()->from('regions')->rows(['regions.name'])->values(['count(sales.id)']);
@@ -437,16 +471,16 @@ QueryDefinition                                                    MatrixDefinit
                                                                      ─► MatrixRenderDto
 ```
 
-1. **Fields.** `FieldsResolver` turns the keys into `DimensionDefinitionDto` and `ValueDefinitionDto`, rejecting keys and aggregations that no dataset exposes. `ReportDefinition` collects them and `$engine->reportDefinition()` returns the `ReportDefinitionDto`.
+1. **Fields.** `FieldsResolver` turns the keys into `DimensionDefinitionDto` and `ValueDefinitionDto`, rejecting keys and aggregations that no dataset exposes. `ReportDefinition` collects them in the `ReportDefinitionDto` that `$engine->reportDefinition()` returns.
 2. **Graph.** `DatasetGraphDefinition` builds one node (`DatasetNodeDto`) per table and one edge (`DatasetEdgeDto`) per relation in each direction. On an edge, `localKey` always belongs to the `from` table and `foreignKey` to the `to` table.
 3. **Root.** `DatasetTraversalResolver` chooses the base table: the one given to `from()`, else the one of the first value, and without values the selected dataset with the most relations. The other selected tables are the destinations (`DatasetRootDto`).
 4. **Paths.** `DatasetPathDefinition` finds the shortest path to each destination with a BFS (`DatasetPathDto`), and `JoinDefinitionFactory` turns each pair of the path into a `JoinDefinitionDto`, joining each table once and never the base table again.
-5. **Query.** `$engine->queryDefinition()` returns the `QueryDefinitionDto`, the contract of the query, with one DTO per clause: `FromDefinitionDto`, `SelectDefinitionDto`, `JoinDefinitionDto`, `GroupByDefinitionDto`, and `OrderByDefinitionDto`. `SqlCompiler` compiles it with one compiler per clause: `FromCompiler`, `JoinCompiler`, `SelectCompiler`, `GroupByCompiler`, and `OrderByCompiler`.
+5. **Query.** `QueryDefinition` produces the `QueryDefinitionDto`, the internal contract of the query, with one DTO per clause: `FromDefinitionDto`, `SelectDefinitionDto`, `JoinDefinitionDto`, `GroupByDefinitionDto`, and `OrderByDefinitionDto`. `SqlCompiler` compiles it with one compiler per clause: `FromCompiler`, `JoinCompiler`, `SelectCompiler`, `GroupByCompiler`, and `OrderByCompiler`.
 6. **Matrix.** `MatrixTreeFactory` builds a row tree and a column tree (`MatrixNodeDto`) from the records. `HeaderWalker` combines the headers of `RowHeaderWalker` and `ColumnHeaderWalker`, and `BodyWalker` produces one row per row leaf, with one cell per column leaf and value, in header order.
 
 To change the generated SQL, change the DTO of the clause, its factory, and its compiler; do not add SQL to the query builder outside the compilers.
 
-`$engine->matrixRender()` returns a `MatrixRenderDto`, which serializes to plain arrays (`toArray()` or JSON) so any frontend can draw it:
+`$engine->cubeIt()` returns a `MatrixRenderDto`, which serializes to plain arrays (`toArray()` or JSON) so any frontend can draw it:
 
 ```json
 {
@@ -484,11 +518,11 @@ Route::post('/reports/preview', function (Request $request) {
         ->rows($report['rows'] ?? [])
         ->columns($report['columns'] ?? [])
         ->values($report['values'] ?? [])
-        ->matrixRender();
+        ->cubeIt();
 });
 ```
 
-`$engine->reportDefinition()->toArray()` returns the same shape it receives:
+`$engine->reportDefinition()->toArray()` returns the same shape it receives, so you can save it and build the report again later with `from()`, `rows()`, `columns()`, and `values()`:
 
 ```json
 {
@@ -502,6 +536,36 @@ Route::post('/reports/preview', function (Request $request) {
 With labels, `values` travels as a JSON object. Labels must be unique and not numeric: PHP turns a key such as `"2024"` into an index and the value loses its label. JavaScript also puts the numeric keys of an object first, so if the order of the value columns matters, label every value or none.
 
 Keys, aggregations, and datasets are validated against the registered datasets, and the SQL is built only from the dataset definitions, so a report can only use what your datasets expose. Labels are displayed, never compiled. The key uses the category of the dataset, which defaults to the table; to avoid exposing the table name, give it a logical name with `->category('sales')` in the `cubeSchema()` of the model.
+
+<a id="en-saving"></a>
+
+### Saving Reports
+
+The reports store saves the definition of every report in the `cubes_reports` table. A report can have an owner or be global, visible to every user. Install it by answering yes to the question of `cubes:install`, or with `php artisan cubes:install --store`: it publishes the migration and runs `php artisan migrate`.
+
+The table has `id`, `user_id` (a foreign key to the owner; `null` on global reports, and deleting a user deletes their reports), `name`, `description`, `definition` (json), `definition_hash` (the fingerprint of the definition), and timestamps. Its name and the models are configured in `config/cubes.php`:
+
+```php
+'database' => [
+    'table' => 'cubes_reports',
+    'model' => Report::class,
+    'user_model' => null, // null uses the model of the default auth provider
+],
+```
+
+`storeAs()` saves the report of the engine with the model of `cubes.database.model`: as a global report or, when you call `withOwner()` first, for that user. Find and load the saved reports with the same engine: `reports()` returns the global ones, `reports(owner: $user)` the reports of the user plus the global ones, and `report($id, owner: $user)` loads one into the engine to run it. A report of another user is never found:
+
+```php
+$engine->storeAs('Sales by region');                                  // global
+$engine->withOwner($request->user())->storeAs('My sales', 'Only mine'); // with an owner
+
+Cubes::engine()->reports()->latest()->get();                           // only the global ones
+Cubes::engine()->reports(owner: $request->user())->latest()->paginate(); // their own and the global ones
+
+Cubes::engine()->report($id, owner: $request->user())->cubeIt();       // 404 when they cannot reach it
+```
+
+The same owner cannot store the same definition twice: `storeAs()` throws a `CubesException` with the name of the report that already exists. Labels and the order of the fields count, and a user can still store their own copy of a global report. A unique index on `user_id` and `definition_hash` covers owned reports even when two requests arrive at once; global reports have a null `user_id`, which a unique index allows to repeat, so the engine checks those.
 
 <a id="en-credits"></a>
 

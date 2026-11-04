@@ -62,6 +62,10 @@ class CubesServiceProvider extends ServiceProvider
             __DIR__.'/../lang' => $this->app->langPath('vendor/cubes'),
         ], ['cubes', 'cubes-lang']);
 
+        $this->publishesMigrations([
+            __DIR__.'/../database/migrations' => database_path('migrations'),
+        ], 'cubes-migrations');
+
         $this->commands([
             InstallCommand::class,
             ListCommand::class,

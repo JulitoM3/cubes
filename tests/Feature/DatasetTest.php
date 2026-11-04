@@ -62,7 +62,7 @@ it('registers models at runtime', function () {
     });
 
     expect(Cubes::dataset('catalog')->getField('name')->label)->toBe('Name')
-        ->and(Cubes::engine()->rows(['catalog.name'])->get()->all())->toBe([['catalog.name' => 'Widget']]);
+        ->and(Cubes::engine()->rows(['catalog.name'])->flatResult()->all())->toBe([['catalog.name' => 'Widget']]);
 });
 
 it('rejects classes that are not Cubable models', function (string $class) {

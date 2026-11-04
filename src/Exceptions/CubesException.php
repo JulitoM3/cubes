@@ -63,6 +63,21 @@ final class CubesException extends InvalidArgumentException
         return self::make('empty_report');
     }
 
+    public static function invalidReportModel(string $model): self
+    {
+        return self::make('invalid_report_model', ['model' => $model]);
+    }
+
+    public static function duplicateReport(string $name): self
+    {
+        return self::make('duplicate_report', ['name' => $name]);
+    }
+
+    public static function invalidUserModel(string $model): self
+    {
+        return self::make('invalid_user_model', ['model' => $model]);
+    }
+
     /**
      * @param  array<string, string>  $replace
      */
