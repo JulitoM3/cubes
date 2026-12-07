@@ -2,6 +2,10 @@
 
 ## [Unreleased](https://github.com/julitom3/cubes/compare/v0.1.0-beta.1...main)
 
+### Fixed
+
+- `cubes:install --store` no longer publishes the reports migration again when it is run in a later second.
+
 ## [v0.1.0-beta.1](https://github.com/julitom3/cubes/releases/tag/v0.1.0-beta.1) - 2026-12-07
 
 First beta.
