@@ -1,10 +1,10 @@
-<div align="center">
-    <h1>Cubes</h1>
-</div>
+<p align="center">
+    <img src="https://raw.githubusercontent.com/JulitoM3/cubes/main/art/logo.svg" alt="Cubes" width="360">
+</p>
 
 <p align="center">
     <a href="https://packagist.org/packages/julitom3/cubes"><img src="https://img.shields.io/packagist/v/julitom3/cubes.svg?style=flat-square&include_prereleases" alt="Packagist"></a>
-    <a href="https://packagist.org/packages/julitom3/cubes"><img src="https://img.shields.io/packagist/php-v/julitom3/cubes.svg?style=flat-square" alt="PHP from Packagist"></a>
+    <a href="https://packagist.org/packages/julitom3/cubes"><img src="https://img.shields.io/packagist/dependency-v/julitom3/cubes/php?style=flat-square" alt="PHP from Packagist"></a>
     <a href="https://packagist.org/packages/julitom3/cubes"><img src="https://badge.laravel.cloud/badge/julitom3/cubes?style=flat" alt="Laravel versions"></a>
     <a href="https://github.com/julitom3/cubes/actions"><img alt="GitHub Workflow Status (main)" src="https://img.shields.io/github/actions/workflow/status/julitom3/cubes/tests.yml?branch=main&label=Tests&style=flat-square"></a>
     <a href="https://packagist.org/packages/julitom3/cubes"><img src="https://img.shields.io/packagist/dt/julitom3/cubes.svg?style=flat-square" alt="Total Downloads"></a>
