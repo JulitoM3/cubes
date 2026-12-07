@@ -67,6 +67,7 @@ use Julitom3\Cubes\Datasets\DTOs\Metric;
 use Julitom3\Cubes\Datasets\DTOs\Relation;
 use Julitom3\Cubes\Datasets\Enums\Aggregation;
 use Julitom3\Cubes\Datasets\Enums\FieldFormat;
+use Julitom3\Cubes\Datasets\Enums\JoinType;
 use Julitom3\Cubes\Traits\Cubable;
 
 class Sale extends Model
@@ -116,7 +117,7 @@ En `->relations()` pasas un `Relation` por cada método de relación del modelo.
 )
 ```
 
-- Se aceptan relaciones `BelongsTo`, `HasOne` y `HasMany`. Las uniones son `left join`, salvo que indiques otro `JoinType`.
+- Se aceptan relaciones `BelongsTo`, `HasOne` y `HasMany`. Las uniones son `left join`, salvo que indiques otro `JoinType` (`Inner`, `Left` o `Right`). El tipo se respeta aunque la relación se recorra desde el otro modelo.
 - Declara cada relación una sola vez, en cualquiera de los dos modelos: Cubes recorre cada relación en ambos sentidos, así que `regions` llega a `sales` a través de `stores` sin declarar la inversa.
 - El modelo relacionado también debe ser `Cubable`; las relaciones hacia otros modelos se ignoran.
 - Cuando un reporte usa varios datasets, Cubes sigue el camino más corto de relaciones desde el dataset base y convierte cada paso en un `JoinDefinitionDto`.
@@ -320,6 +321,7 @@ use Julitom3\Cubes\Datasets\DTOs\Metric;
 use Julitom3\Cubes\Datasets\DTOs\Relation;
 use Julitom3\Cubes\Datasets\Enums\Aggregation;
 use Julitom3\Cubes\Datasets\Enums\FieldFormat;
+use Julitom3\Cubes\Datasets\Enums\JoinType;
 use Julitom3\Cubes\Traits\Cubable;
 
 class Sale extends Model
@@ -369,7 +371,7 @@ Pass a `Relation` for each relation method of the model to `->relations()`. Cube
 )
 ```
 
-- `BelongsTo`, `HasOne`, and `HasMany` relations are supported. Joins are left joins unless you give another `JoinType`.
+- `BelongsTo`, `HasOne`, and `HasMany` relations are supported. Joins are left joins unless you give another `JoinType` (`Inner`, `Left`, or `Right`). The type is kept when the relation is walked from the other model.
 - Declare each relation once, on either model: Cubes walks every relation in both directions, so `regions` reaches `sales` through `stores` without declaring the inverse.
 - The related model must be `Cubable` too; relations to other models are ignored.
 - When a report uses several datasets, Cubes follows the shortest path of relations from the base dataset and turns each step into a `JoinDefinitionDto`.

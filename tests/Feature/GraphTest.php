@@ -163,3 +163,26 @@ it('keeps the join type of the relation in both directions', function () {
     expect($forward)->toEqual([new JoinDefinitionDto('regions', 'products', 'id', 'id', JoinType::Inner)])
         ->and($reverse)->toEqual([new JoinDefinitionDto('products', 'regions', 'id', 'id', JoinType::Inner)]);
 });
+
+it('compiles a right join from the join type of the relation', function () {
+    Cubes::register(new class extends Model
+    {
+        use Cubable;
+
+        protected $table = 'products';
+
+        /** @return BelongsTo<Region, $this> */
+        public function region(): BelongsTo
+        {
+            return $this->belongsTo(Region::class, 'id', 'id');
+        }
+
+        public function cubeSchema(): CubeSchema
+        {
+            return CubeSchema::make()->dimensions(new Dimension('name'))->relations(new Relation('region', JoinType::Right));
+        }
+    });
+
+    expect(Cubes::engine()->from('products')->rows(['products.name', 'regions.name'])->toSql())
+        ->toContain('right join "regions" on "products"."id" = "regions"."id"');
+});
