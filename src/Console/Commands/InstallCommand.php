@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Julitom3\Cubes\Console\Commands;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\File;
 
 class InstallCommand extends Command
 {
@@ -40,12 +41,15 @@ class InstallCommand extends Command
     }
 
     /**
-     * Publish the migration of the saved reports table and run it. A migration that was already
-     * published keeps its name, so installing again never duplicates it.
+     * Publish the migration of the saved reports table and run it. Laravel renames a published
+     * migration to the current time, so it is only published when it is not there yet.
      */
     private function installStore(): void
     {
-        $this->publish('cubes-migrations', false);
+        if (File::glob(database_path('migrations/*_create_cubes_reports_table.php')) === []) {
+            $this->publish('cubes-migrations', false);
+        }
+
         $this->call('migrate');
 
         $this->components->info((string) trans('cubes::messages.commands.store_installed'));

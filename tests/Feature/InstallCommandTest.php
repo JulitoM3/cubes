@@ -75,6 +75,11 @@ it('installs the reports store when asked to', function () {
 
 it('installs the reports store without asking and never duplicates its migration', function () {
     $this->artisan('cubes:install', ['--store' => true])->assertSuccessful();
+
+    // Laravel renames a published migration to the current time, so a later install
+    // would publish it again under another name.
+    $this->travel(5)->seconds();
+
     $this->artisan('cubes:install', ['--store' => true, '--force' => true])->assertSuccessful();
 
     expect(publishedStoreMigrations())->toHaveCount(1)

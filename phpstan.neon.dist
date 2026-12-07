@@ -5,3 +5,7 @@ parameters:
         - config
         - tests/Fixtures
     tmpDir: build/phpstan
+    # Larastan boots the Testbench app in every worker, and on Windows parallel
+    # workers fail to replace its shared bootstrap/cache/services.php.
+    parallel:
+        maximumNumberOfProcesses: 1
