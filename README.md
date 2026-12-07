@@ -1,6 +1,9 @@
-<div align="center">
-    <h1>Cubes</h1>
-</div>
+<p align="center">
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="art/logo-dark.svg">
+        <img src="art/logo-light.svg" alt="Cubes" width="360">
+    </picture>
+</p>
 
 <p align="center">
     <a href="https://packagist.org/packages/julitom3/cubes"><img src="https://img.shields.io/packagist/v/julitom3/cubes.svg?style=flat-square&include_prereleases" alt="Packagist"></a>
