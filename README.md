@@ -1,5 +1,5 @@
 <p align="center">
-    <img src="https://raw.githubusercontent.com/JulitoM3/cubes/docs/logo/art/logo.svg" alt="Cubes" width="360">
+    <img src="https://raw.githubusercontent.com/JulitoM3/cubes/main/art/logo.svg" alt="Cubes" width="360">
 </p>
 
 <p align="center">
