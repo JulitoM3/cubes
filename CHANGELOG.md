@@ -1,6 +1,10 @@
 # Release Notes
 
-## [Unreleased](https://github.com/julitom3/cubes/compare/v0.1.0...1.x)
+## [Unreleased](https://github.com/julitom3/cubes/compare/v0.1.0-beta.1...main)
+
+## [v0.1.0-beta.1](https://github.com/julitom3/cubes/releases/tag/v0.1.0-beta.1) - 2026-12-07
+
+First beta.
 
 ### Added
 
@@ -11,13 +15,4 @@
 - Build pivot matrices with nested row and column headers through `cubeIt()`, plus `flatResult()` and `toSql()`.
 - Add the `cubes:install` command, with `--force` and `--store`, and the `cubes:list` command.
 - Store reports as global or owned by a user with `storeAs()` and `withOwner()`, find them with `reports()` and `report()`, and reject duplicate definitions for the same owner.
-
-### Changed
-
-- Rebuild the report engine around definition DTOs, with one factory and one compiler per SQL clause.
-- Use Mexican Spanish wording in the translations.
-
-
-## [v0.1.0](https://github.com/julitom3/cubes/compare/...v0.1.0) - 202x-xx-xx
-
-Initial pre-release.
+- Ship English and Mexican Spanish translations.
