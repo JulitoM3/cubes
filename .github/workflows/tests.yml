@@ -61,6 +61,10 @@ jobs:
       - name: Type Coverage
         if: runner.os != 'Windows'
         run: composer test:types
+        env:
+          # Run the analysis in a single forked process: parallel processes corrupt
+          # the shared cache of the type coverage plugin (.temp/v3.php).
+          FORK_MEM_PER_PROC: '9223372036854775807'
 
       - name: Test Suite
         if: runner.os != 'Windows'
