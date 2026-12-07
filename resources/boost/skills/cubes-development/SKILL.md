@@ -15,7 +15,7 @@ Use this skill when a Laravel application needs reports, pivot tables, or a repo
 
 ### 1. Install and make models reportable
 
-- After `composer require julitom3/cubes`, run `php artisan cubes:install` to publish the config and translations; add `--force` to overwrite published files.
+- Install the beta with `composer require julitom3/cubes:^0.1@beta` (the API may change before v0.1.0), then run `php artisan cubes:install` to publish the config and translations; add `--force` to overwrite published files.
 - Add the `Julitom3\Cubes\Traits\Cubable` trait to every Eloquent model reports can use, and implement `cubeSchema(): CubeSchema`.
 - Build the schema by passing typed objects from `Julitom3\Cubes\Datasets\DTOs` as separate arguments, not arrays or column-name strings; the methods are variadic, so PHP rejects any other type:
 

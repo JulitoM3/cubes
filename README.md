@@ -3,7 +3,7 @@
 </div>
 
 <p align="center">
-    <a href="https://packagist.org/packages/julitom3/cubes"><img src="https://img.shields.io/packagist/v/julitom3/cubes.svg?style=flat-square" alt="Packagist"></a>
+    <a href="https://packagist.org/packages/julitom3/cubes"><img src="https://img.shields.io/packagist/v/julitom3/cubes.svg?style=flat-square&include_prereleases" alt="Packagist"></a>
     <a href="https://packagist.org/packages/julitom3/cubes"><img src="https://img.shields.io/packagist/php-v/julitom3/cubes.svg?style=flat-square" alt="PHP from Packagist"></a>
     <a href="https://packagist.org/packages/julitom3/cubes"><img src="https://badge.laravel.cloud/badge/julitom3/cubes?style=flat" alt="Laravel versions"></a>
     <a href="https://github.com/julitom3/cubes/actions"><img alt="GitHub Workflow Status (main)" src="https://img.shields.io/github/actions/workflow/status/julitom3/cubes/tests.yml?branch=main&label=Tests&style=flat-square"></a>
@@ -24,16 +24,19 @@
 
 Un motor de reportes tipo tabla dinámica para Laravel. Describe tus tablas como datasets, elige filas, columnas y valores, y Cubes resuelve los joins, construye la consulta y devuelve una matriz que cualquier frontend (Blade, Livewire, Vue, React, Angular) puede renderizar.
 
+> [!WARNING]
+> Cubes está en **beta** (`v0.1.0-beta.1`). La API puede cambiar antes de la versión estable `v0.1.0`; revisa el [CHANGELOG](CHANGELOG.md) antes de actualizar.
+
 **Contenido:** [Instalación](#es-instalacion) · [Modelos reportables](#es-datasets) · [Relaciones](#es-relaciones) · [Registrar los modelos](#es-generar) · [Uso](#es-uso) · [Construir un frontend](#es-frontend) · [Guardar reportes](#es-guardar) · [Créditos y licencia](#es-creditos)
 
 <a id="es-instalacion"></a>
 
 ## Instalación
 
-Instala el package con Composer:
+Instala el package con Composer. Mientras solo haya versiones beta, indica la estabilidad:
 
 ```bash
-composer require julitom3/cubes
+composer require julitom3/cubes:^0.1@beta
 ```
 
 Después ejecuta el instalador, que publica el archivo de configuración y las traducciones, y pregunta si deseas habilitar el [guardado de reportes](#es-guardar):
@@ -278,16 +281,19 @@ Cubes es software de código abierto bajo la [licencia MIT](LICENSE.md).
 
 A pivot-table report engine for Laravel. Describe your tables as datasets, pick rows, columns, and values, and Cubes resolves the joins, builds the query, and returns a matrix that any frontend (Blade, Livewire, Vue, React, Angular) can render.
 
+> [!WARNING]
+> Cubes is in **beta** (`v0.1.0-beta.1`). The API may change before the stable `v0.1.0` release; check the [CHANGELOG](CHANGELOG.md) before upgrading.
+
 **Contents:** [Installation](#en-installation) · [Reportable models](#en-datasets) · [Relations](#en-relations) · [Registering models](#en-generating) · [Usage](#en-usage) · [Building a frontend](#en-frontend) · [Saving reports](#en-saving) · [Credits and license](#en-credits)
 
 <a id="en-installation"></a>
 
 ## Installation
 
-You can install the package via Composer:
+You can install the package via Composer. While only beta versions exist, name the stability:
 
 ```bash
-composer require julitom3/cubes
+composer require julitom3/cubes:^0.1@beta
 ```
 
 Then run the installer, which publishes the configuration file and the translations, and asks whether to install the [reports store](#en-saving):
