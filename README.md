@@ -1,7 +1,7 @@
 <p align="center">
     <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="art/logo-dark.svg">
-        <img src="art/logo-light.svg" alt="Cubes" width="360">
+        <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JulitoM3/cubes/docs/logo/art/logo-dark.svg">
+        <img src="https://raw.githubusercontent.com/JulitoM3/cubes/docs/logo/art/logo-light.svg" alt="Cubes" width="360">
     </picture>
 </p>
 
